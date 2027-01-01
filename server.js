@@ -285,6 +285,31 @@ function isLoopbackHost(host) {
   return ["127.0.0.1", "::1", "localhost"].includes(host);
 }
 
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1"]);
+
+/*
+ * DNS rebinding defense: a hostile page can point its own domain at 127.0.0.1
+ * and then talk to this server through the browser. Such requests carry the
+ * attacker's domain in the Host header, so a loopback-only server must reject
+ * any Host whose name is not a loopback name.
+ */
+export function isAllowedLoopbackHost(hostHeader) {
+  if (typeof hostHeader !== "string" || !hostHeader) return false;
+  let hostname;
+  try {
+    hostname = new URL("http://" + hostHeader).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  } catch {
+    return false;
+  }
+  return LOOPBACK_HOSTNAMES.has(hostname);
+}
+
+// Routes that spend provider credits or change production settings. They always
+// require WEB_ACCESS_TOKEN, even when the server listens on localhost.
+function requiresAccessToken(pathname) {
+  return pathname === "/api/chat" || pathname === "/api/elevenlabs/tts" || pathname.startsWith("/api/render/");
+}
+
 function authorize(req, remoteAccess) {
   if (!remoteAccess && !process.env.WEB_ACCESS_TOKEN) return;
   const expected = process.env.WEB_ACCESS_TOKEN || "";
@@ -673,6 +698,9 @@ export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env
 
   return createServer(async (req, res) => {
     try {
+      if (!remoteAccess && !isAllowedLoopbackHost(req.headers.host)) {
+        throw httpError(421, "Host no permitido. Abre el panel desde localhost o 127.0.0.1.");
+      }
       const requestUrl = new URL(req.url || "/", "http://" + (req.headers.host || "localhost"));
       const pathname = requestUrl.pathname;
       if (!pathname.startsWith("/api/")) {
@@ -685,6 +713,11 @@ export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env
         return;
       }
       authorize(req, remoteAccess);
+      // authorize() validates the token whenever one is configured; here we also
+      // refuse sensitive routes outright when no token is configured at all.
+      if (requiresAccessToken(pathname) && !process.env.WEB_ACCESS_TOKEN) {
+        throw httpError(403, "Esta función requiere configurar WEB_ACCESS_TOKEN en el servidor.");
+      }
 
       if (req.method === "GET" && pathname === "/api/connectors") {
         const connectors = Object.values(parseConnectors()).map(({ id, label, allowedPaths, allowedMethods }) => ({ id, label, allowedPaths, allowedMethods }));

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { request as httpRequest } from "node:http";
 import { createWebServer, extractWebText, isAllowedConnectorPath, isPublicAddress } from "../server.js";
 
 test("allows public addresses and blocks private or reserved networks", () => {
@@ -101,4 +102,73 @@ test("validates the access token on protected endpoints while keeping the health
   const payload = await valid.json();
   assert.deepEqual(payload, { connectors: [] });
   assert.equal(JSON.stringify(payload).includes("unit-test-web-access-token"), false);
+});
+
+async function startLoopbackServer(t, { token } = {}) {
+  const previous = process.env.WEB_ACCESS_TOKEN;
+  if (token === undefined) delete process.env.WEB_ACCESS_TOKEN;
+  else process.env.WEB_ACCESS_TOKEN = token;
+  const server = createWebServer({ host: "127.0.0.1", port: 0 });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(async () => {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    if (previous === undefined) delete process.env.WEB_ACCESS_TOKEN;
+    else process.env.WEB_ACCESS_TOKEN = previous;
+  });
+  return server.address().port;
+}
+
+// Sends a request with an explicit Host header, as a DNS-rebinding page would.
+function requestWithHost(port, { host, path, method = "GET", headers = {} }) {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({ hostname: "127.0.0.1", port, path, method, headers: { host, ...headers } }, (res) => {
+      let data = "";
+      res.on("data", (chunk) => { data += chunk; });
+      res.on("end", () => resolve({ status: res.statusCode, body: data }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+test("loopback server rejects requests whose Host header is not a loopback name", async (t) => {
+  const port = await startLoopbackServer(t);
+  const rebinding = await requestWithHost(port, { host: "attacker.example:" + port, path: "/api/health" });
+  assert.equal(rebinding.status, 421);
+  const suffixTrick = await requestWithHost(port, { host: "127.0.0.1.attacker.example", path: "/" });
+  assert.equal(suffixTrick.status, 421);
+  const local = await requestWithHost(port, { host: "localhost:" + port, path: "/api/health" });
+  assert.equal(local.status, 200);
+  const ipv6 = await requestWithHost(port, { host: "[::1]:" + port, path: "/api/health" });
+  assert.equal(ipv6.status, 200);
+});
+
+test("Render, chat and ElevenLabs routes refuse to run without WEB_ACCESS_TOKEN", async (t) => {
+  const previousRender = process.env.RENDER_API_KEY;
+  process.env.RENDER_API_KEY = "render-unused-by-this-test";
+  t.after(() => {
+    if (previousRender === undefined) delete process.env.RENDER_API_KEY;
+    else process.env.RENDER_API_KEY = previousRender;
+  });
+  const port = await startLoopbackServer(t);
+  const json = { "Content-Type": "application/json" };
+  const render = await requestWithHost(port, { host: "127.0.0.1:" + port, path: "/api/render/services" });
+  assert.equal(render.status, 403);
+  const chat = await requestWithHost(port, { host: "127.0.0.1:" + port, path: "/api/chat", method: "POST", headers: json });
+  assert.equal(chat.status, 403);
+  const tts = await requestWithHost(port, { host: "127.0.0.1:" + port, path: "/api/elevenlabs/tts", method: "POST", headers: json });
+  assert.equal(tts.status, 403);
+  assert.match(render.body, /WEB_ACCESS_TOKEN/);
+});
+
+test("sensitive routes still require the token when it is configured", async (t) => {
+  const port = await startLoopbackServer(t, { token: "loopback-test-token" });
+  const missing = await requestWithHost(port, { host: "127.0.0.1:" + port, path: "/api/render/services" });
+  assert.equal(missing.status, 401);
+  const valid = await requestWithHost(port, { host: "127.0.0.1:" + port, path: "/api/render/services", headers: { Authorization: "Bearer loopback-test-token" } });
+  assert.notEqual(valid.status, 401);
+  assert.notEqual(valid.status, 403);
 });

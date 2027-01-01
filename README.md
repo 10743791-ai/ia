@@ -488,7 +488,7 @@ npm run web
 
 Abre http://127.0.0.1:3000. El lector funciona sin clave de OpenAI; el resumen con IA requiere `OPENAI_API_KEY`. Los conectores externos se declaran mediante `CONNECTORS_JSON`, con rutas y métodos permitidos de forma explícita. Las claves permanecen en el servidor.
 
-Consulta la [guía de lector web y conectores API](docs/web-and-api-connectors.md). Pruebas: `npm run web:check` y `npm test`. Por defecto el servidor solo escucha en localhost.
+Consulta la [guía de lector web y conectores API](docs/web-and-api-connectors.md). Pruebas: `npm run web:check` y `npm test`. Por defecto el servidor solo escucha en localhost. Por seguridad, el servidor rechaza solicitudes cuyo encabezado `Host` no sea localhost, 127.0.0.1 o ::1 (protección frente a DNS rebinding). Las rutas de Render, chat y ElevenLabs exigen `WEB_ACCESS_TOKEN` incluso en localhost.
 
  
 ## Centro unificado de módulos
