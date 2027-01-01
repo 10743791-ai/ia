@@ -18,7 +18,10 @@
     "labs:minimax": "python labs/minimax_tictactoe.py",
     "labs:perceptron": "python labs/perceptron_lab.py",
     "labs:qlearning": "python labs/q_learning_grid.py",
-    "labs:iam-audit": "python labs/iam_policy_audit.py"
+    "labs:iam-audit": "python labs/iam_policy_audit.py",
+    "labs:memory": "python labs/local_memory.py",
+    "labs:antivirus": "python labs/antivirus_triage.py",
+    "labs:lidar": "python labs/lidar3d_lab.py"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
