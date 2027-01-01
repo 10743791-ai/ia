@@ -61,10 +61,8 @@ Por defecto escucha únicamente en 127.0.0.1. Para permitir conexiones desde otr
 
 1. Configura HOST=0.0.0.0.
 2. Establece WEB_ACCESS_TOKEN con un secreto largo, aleatorio y privado.
-3. Opcionalmente, configura IP_ALLOWLIST_CIDRS con redes IPv4 en formato CIDR separadas por comas (por ejemplo: 74.220.48.0/24,74.220.56.0/24). Si se configura, solo esas redes podrán abrir el panel y usar sus API; /api/health queda disponible para la comprobación de Render.
-4. En Render, el servidor valida la IP indicada por CF-Connecting-IP. No uses X-Forwarded-For como prueba de identidad, porque puede ser falsificado si no se valida la cadena de proxies.
-5. Coloca el servicio detrás de HTTPS y limita el acceso adicionalmente en el firewall cuando sea posible.
-6. Abre el panel y escribe el token en el campo Token de acceso.
+3. Coloca el servicio detrás de un proxy HTTPS y limita el acceso en el firewall.
+4. Abre el panel y escribe el token en el campo Token de acceso.
 
 No expongas el servidor directamente a Internet ni uses HTTP sin TLS para transmitir el token. El token protege los endpoints de API; no convierte una configuración insegura del proxy o del equipo en segura.
 
