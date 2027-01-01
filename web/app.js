@@ -16,7 +16,11 @@ async function apiFetch(path, options = {}) {
   if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { ...options, headers });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "La solicitud falló (HTTP " + response.status + ").");
+  if (!response.ok) {
+    const error = new Error(data.error || "La solicitud falló (HTTP " + response.status + ").");
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -112,9 +116,12 @@ async function loadStatus() {
     state.connectors = data.connectors || [];
     renderConnectors();
   } catch (error) {
-    byId("server-status").textContent = "Acceso pendiente";
+    byId("server-status").textContent = error.status === 401 ? "Token requerido" : "Acceso pendiente";
     byId("status-dot").classList.remove("online");
-    setStatus("api-status", error.message, "error");
+    const message = error.status === 401
+      ? "El servidor rechazó el acceso. Pega el mismo WEB_ACCESS_TOKEN configurado en Render en «Acceso del servidor» y sal del campo para volver a intentarlo."
+      : error.message;
+    setStatus("api-status", message, "error");
     renderConnectors();
   }
 }
