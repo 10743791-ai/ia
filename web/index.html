@@ -100,6 +100,30 @@
       </section>
     </section>
 
+    <div class="section-heading ai-tools-heading">
+      <div><div class="eyebrow">03 / IA GENERATIVA</div><h2>Gemini y voz con ElevenLabs</h2></div>
+      <span class="section-note">Las claves se usan únicamente desde el servidor.</span>
+    </div>
+    <section class="ai-tools-grid">
+      <form class="panel" id="gemini-form">
+        <div class="panel-icon purple" aria-hidden="true">✦</div><h3>Chat con Gemini</h3>
+        <p class="muted">Escribe una pregunta o instrucción y recibe una respuesta en español.</p>
+        <label for="gemini-prompt">Tu mensaje</label><textarea id="gemini-prompt" rows="6" maxlength="12000" required placeholder="¿Qué quieres que haga Gemini?"></textarea>
+        <button class="button primary" id="gemini-button" type="submit" disabled>Enviar a Gemini →</button>
+        <div class="inline-status" id="gemini-status" role="status" aria-live="polite"></div>
+        <section class="summary-box" id="gemini-result" hidden><div class="eyebrow">RESPUESTA DE GEMINI</div><div id="gemini-answer" class="ai-answer"></div></section>
+      </form>
+      <form class="panel" id="eleven-form">
+        <div class="panel-icon" aria-hidden="true">♫</div><h3>Texto a voz · ElevenLabs</h3>
+        <p class="muted">Convierte texto en audio MP3 usando una voz de tu cuenta.</p>
+        <label for="eleven-voice">ID de voz de ElevenLabs</label><input id="eleven-voice" type="text" maxlength="80" placeholder="Pega aquí el ID de tu voz" required>
+        <label for="eleven-text">Texto para narrar</label><textarea id="eleven-text" rows="5" maxlength="5000" required placeholder="Escribe el texto que quieres escuchar…"></textarea>
+        <button class="button primary" id="eleven-button" type="submit" disabled>Generar audio →</button>
+        <div class="inline-status" id="eleven-status" role="status" aria-live="polite"></div>
+        <audio id="eleven-audio" class="audio-player" controls hidden></audio>
+      </form>
+    </section>
+
     <div class="section-heading api-heading">
       <div><div class="eyebrow">02 / INTEGRACIONES</div><h2>Conectar APIs externas</h2></div>
       <span class="section-note">Las URLs y claves se definen en la configuración privada del servidor.</span>
