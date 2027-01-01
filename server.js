@@ -376,7 +376,7 @@ async function generateWithGemini(input) {
     response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: input.prompt }] }] }),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: input.prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 2048 } }),
       signal: AbortSignal.timeout(30_000)
     });
   } catch {
