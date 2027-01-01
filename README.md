@@ -448,6 +448,7 @@ npm run labs:search
 npm run labs:minimax
 npm run labs:perceptron
 npm run labs:qlearning
+npm run labs:iam-audit -- ruta/a/policy.json --json
 npm run labs:classify
 npm run labs:cluster
 npm run labs:test
