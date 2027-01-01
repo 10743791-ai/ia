@@ -308,6 +308,8 @@ For lint:
 
 async function main() {
   fs.mkdirSync("verification", { recursive: true });
+  // Do not carry repair CSS from a previous video into a new run.
+  if (fs.existsSync("repair.json")) fs.rmSync("repair.json");
 
   const brief = process.argv.slice(2).join(" ").trim();
 
