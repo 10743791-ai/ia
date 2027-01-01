@@ -416,3 +416,39 @@ Recurso comunitario de referencia: [Awesome IAM](https://github.com/kdeldycke/aw
 Se añadió una guía en español para estudiar registros de control, CPUID, MSR, paginación, descriptores, APIC y virtualización Intel VMX.
 
 Consulta [docs/x86-architecture-guide.md](docs/x86-architecture-guide.md). La guía enlaza al proyecto original [ia32-doc](https://github.com/ia32-doc/ia32-doc) y a los manuales oficiales de Intel. Es documentación educativa: no instala ni ejecuta código de bajo nivel.
+
+
+---
+
+## Inteligencia artificial clásica y aprendizaje
+
+Se añadieron laboratorios originales para estudiar algoritmos clásicos sin dependencias externas:
+
+- Búsqueda BFS, DFS, coste uniforme y A*.
+- Minimax con poda alfa-beta para tres en raya.
+- Perceptrón binario y Q-learning en una cuadrícula.
+- Clasificación de sentimientos con Naive Bayes y agrupamiento K-means.
+
+Consulta [docs/classical-ai-algorithms.md](docs/classical-ai-algorithms.md) y [labs/README.md](labs/README.md).
+
+## Agentes de IA y MCP
+
+La [guía de agentes y MCP](docs/ai-agents-mcp-guide.md) explica componentes de una aplicación con LLM, herramientas, permisos mínimos, aprobación humana, validación y protección contra prompt injection. Es documentación propia; enlaza al material universitario como referencia, sin reproducir sus contenidos CC BY-NC-ND 4.0.
+
+## Auditoría defensiva de políticas IAM
+
+El laboratorio [iam_policy_audit.py](labs/iam_policy_audit.py) analiza archivos JSON locales y señala comodines y permisos sensibles. Es estrictamente de solo lectura: no usa credenciales, no accede a AWS y no despliega infraestructura.
+
+Consulta [docs/iam-defensive-audit.md](docs/iam-defensive-audit.md). Está inspirado en el objetivo educativo de [BishopFox/iam-vulnerable](https://github.com/BishopFox/iam-vulnerable), pero no incorpora sus recursos Terraform vulnerables.
+
+### Comandos adicionales
+
+~~~bash
+npm run labs:search
+npm run labs:minimax
+npm run labs:perceptron
+npm run labs:qlearning
+npm run labs:classify
+npm run labs:cluster
+npm run labs:test
+~~~
