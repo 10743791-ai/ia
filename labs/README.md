@@ -51,3 +51,30 @@ npm run labs:test
 ~~~
 
 Solo requieren Python 3.10+ y biblioteca estándar.
+
+
+## 6. Búsqueda y juegos adversarios
+
+~~~bash
+npm run labs:search
+npm run labs:minimax
+~~~
+
+Incluye BFS, DFS, Dijkstra, A* y Minimax con poda alfa-beta para tres en raya. Consulta [docs/classical-ai-algorithms.md](../docs/classical-ai-algorithms.md).
+
+## 7. Perceptrón y aprendizaje por refuerzo
+
+~~~bash
+npm run labs:perceptron
+npm run labs:qlearning
+~~~
+
+El perceptrón aprende una compuerta AND y Q-learning practica una ruta en una cuadrícula. Son ejemplos pequeños para estudiar conceptos, no agentes de producción.
+
+## 8. Auditoría defensiva IAM
+
+~~~bash
+python labs/iam_policy_audit.py ruta/a/policy.json --json
+~~~
+
+Analiza un archivo JSON local, sin credenciales ni conexión a AWS. Consulta [docs/iam-defensive-audit.md](../docs/iam-defensive-audit.md).
