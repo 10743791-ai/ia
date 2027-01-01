@@ -23,7 +23,7 @@
     "labs:antivirus": "python labs/antivirus_triage.py",
     "labs:lidar": "python labs/lidar3d_lab.py",
     "web": "node server.js",
-    "web:check": "node --check server.js && node --check web/app.js"
+    "web:check": "node --check server.js && node --check web/app.js && node --check web/render-admin.js"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
