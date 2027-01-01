@@ -103,9 +103,7 @@ async function loadStatus() {
   try {
     const health = await fetch("/api/health").then((response) => response.json());
     state.aiEnabled = Boolean(health.aiEnabled);
-    byId("gemini-button").disabled = !health.geminiEnabled;
     byId("eleven-button").disabled = !health.elevenLabsEnabled;
-    setStatus("gemini-status", health.geminiEnabled ? "Gemini está listo." : "Configura GEMINI_API_KEY en Render para activar Gemini.");
     setStatus("eleven-status", health.elevenLabsEnabled ? "ElevenLabs está listo." : "Configura ELEVENLABS_API_KEY en Render para activar la voz.");
     byId("server-status").textContent = "Servidor conectado";
     byId("status-dot").classList.add("online");
@@ -253,23 +251,6 @@ byId("connector-form").addEventListener("submit", async (event) => {
     byId("api-badge").textContent = "Error";
     byId("api-result-title").textContent = "No se pudo completar la solicitud";
     setStatus("api-status", error.message, "error");
-  } finally {
-    setBusy(button, false);
-  }
-});
-
-byId("gemini-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = byId("gemini-button");
-  setBusy(button, true, "Consultando Gemini…");
-  setStatus("gemini-status", "Enviando solicitud segura…");
-  try {
-    const result = await apiFetch("/api/gemini", { method: "POST", body: JSON.stringify({ prompt: byId("gemini-prompt").value }) });
-    byId("gemini-answer").textContent = result.answer;
-    byId("gemini-result").hidden = false;
-    setStatus("gemini-status", "Respuesta recibida.", "success");
-  } catch (error) {
-    setStatus("gemini-status", error.message, "error");
   } finally {
     setBusy(button, false);
   }
