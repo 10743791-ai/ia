@@ -54,3 +54,17 @@ test("serves the dashboard and a minimal health response", async (t) => {
   assert.equal(healthResponse.status, 200);
   assert.deepEqual(await healthResponse.json(), { ok: true, aiEnabled: Boolean(process.env.OPENAI_API_KEY), connectorCount: 0 });
 });
+
+test("requires an access token before listening on a network interface", () => {
+  const previous = process.env.WEB_ACCESS_TOKEN;
+  delete process.env.WEB_ACCESS_TOKEN;
+  try {
+    assert.throws(
+      () => createWebServer({ host: "0.0.0.0", port: 3000 }),
+      /WEB_ACCESS_TOKEN/
+    );
+  } finally {
+    if (previous === undefined) delete process.env.WEB_ACCESS_TOKEN;
+    else process.env.WEB_ACCESS_TOKEN = previous;
+  }
+});
