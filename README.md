@@ -108,6 +108,18 @@ The API key is loaded through the environment and is not hard-coded into the sou
 
 ---
 
+## Tests
+
+Run the plan-validation test suite with:
+
+```bash
+npm test
+```
+
+The tests cover valid plans, timing gaps, duration mismatches, invalid dimensions, malformed elements, and duplicate scene IDs.
+
+---
+
 ## Running the Complete Pipeline
 
 The main entry point is:
