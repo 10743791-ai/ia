@@ -6,6 +6,20 @@ const WIDTH = Number(plan.width) || 1920;
 const HEIGHT = Number(plan.height) || 1080;
 const DURATION = Number(plan.duration) || 10;
 
+// Apply repair instructions produced by the verification loop.
+// External imports, URLs and script-like CSS are rejected.
+const repairPath = "repair.json";
+let repairCss = "";
+if (fs.existsSync(repairPath)) {
+  const repair = JSON.parse(fs.readFileSync(repairPath, "utf8"));
+  const candidate = typeof repair.css === "string" ? repair.css : "";
+  const forbiddenCss = /@import|url\s*\(|expression\s*\(|javascript:|<\/style/i;
+  if (candidate.length > 20000 || forbiddenCss.test(candidate)) {
+    throw new Error("repair.json contiene CSS no permitido o demasiado largo.");
+  }
+  repairCss = candidate;
+}
+
 const ASPECT_RATIO =
   WIDTH === HEIGHT
     ? "1:1"
@@ -759,6 +773,7 @@ body {
 
 }
 
+${repairCss ? "\n/* Validated automatic-repair overrides */\n" + repairCss + "\n" : ""}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
