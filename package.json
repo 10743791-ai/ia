@@ -17,7 +17,8 @@
     "labs:search": "python labs/search_algorithms.py",
     "labs:minimax": "python labs/minimax_tictactoe.py",
     "labs:perceptron": "python labs/perceptron_lab.py",
-    "labs:qlearning": "python labs/q_learning_grid.py"
+    "labs:qlearning": "python labs/q_learning_grid.py",
+    "labs:iam-audit": "python labs/iam_policy_audit.py"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
