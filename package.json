@@ -13,7 +13,11 @@
     "labs:thermal": "python labs/thermal_map.py",
     "labs:classify": "python labs/text_classifier.py",
     "labs:cluster": "python labs/kmeans_lab.py",
-    "labs:test": "python -m unittest discover -s labs -p \"test_*.py\" -v"
+    "labs:test": "python -m unittest discover -s labs -p \"test_*.py\" -v",
+    "labs:search": "python labs/search_algorithms.py",
+    "labs:minimax": "python labs/minimax_tictactoe.py",
+    "labs:perceptron": "python labs/perceptron_lab.py",
+    "labs:qlearning": "python labs/q_learning_grid.py"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
