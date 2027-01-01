@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createWebServer, extractWebText, isAllowedConnectorPath, isPublicAddress } from "../server.js";
+
+test("allows public addresses and blocks private or reserved networks", () => {
+  assert.equal(isPublicAddress("8.8.8.8"), true);
+  assert.equal(isPublicAddress("1.1.1.1"), true);
+  assert.equal(isPublicAddress("127.0.0.1"), false);
+  assert.equal(isPublicAddress("10.2.3.4"), false);
+  assert.equal(isPublicAddress("192.168.1.20"), false);
+  assert.equal(isPublicAddress("169.254.10.2"), false);
+  assert.equal(isPublicAddress("::1"), false);
+  assert.equal(isPublicAddress("fd00::1"), false);
+  assert.equal(isPublicAddress("2001:4860:4860::8888"), true);
+  assert.equal(isPublicAddress("::ffff:192.168.1.1"), false);
+});
+
+test("extracts readable text without scripts, forms or styles", () => {
+  const page = extractWebText(
+    "<html><head><title>Hola &amp; mundo</title><style>oculto css</style></head>" +
+    "<body><h1>Artículo principal</h1><p>Texto útil &amp; seguro.</p>" +
+    "<script>window.alert('no')</script><form>datos privados</form></body></html>"
+  );
+  assert.equal(page.title, "Hola & mundo");
+  assert.match(page.text, /Artículo principal/);
+  assert.match(page.text, /Texto útil & seguro/);
+  assert.doesNotMatch(page.text, /window\.alert|oculto css|datos privados/);
+});
+
+test("connector path matching enforces a path boundary", () => {
+  const allowed = ["/v1/models", "/v1/responses"];
+  assert.equal(isAllowedConnectorPath("/v1/models", allowed), true);
+  assert.equal(isAllowedConnectorPath("/v1/models/gpt", allowed), true);
+  assert.equal(isAllowedConnectorPath("/v1/models-evil", allowed), false);
+  assert.equal(isAllowedConnectorPath("/admin", allowed), false);
+});
+
+test("serves the dashboard and a minimal health response", async (t) => {
+  const server = createWebServer({ host: "127.0.0.1", port: 0 });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  const origin = "http://127.0.0.1:" + address.port;
+
+  const pageResponse = await fetch(origin + "/");
+  assert.equal(pageResponse.status, 200);
+  assert.match(pageResponse.headers.get("content-security-policy"), /default-src 'self'/);
+  assert.match(await pageResponse.text(), /Infinall AI Web/);
+
+  const healthResponse = await fetch(origin + "/api/health");
+  assert.equal(healthResponse.status, 200);
+  assert.deepEqual(await healthResponse.json(), { ok: true, aiEnabled: Boolean(process.env.OPENAI_API_KEY), connectorCount: 0 });
+});
