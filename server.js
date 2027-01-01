@@ -11,7 +11,8 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import OpenAI from "openai";
 
-const DEFAULT_HOST = process.env.HOST || (process.env.RENDER || process.env.RENDER_SERVICE_ID ? "0.0.0.0" : "127.0.0.1");
+const IS_RENDER = Boolean(process.env.RENDER || process.env.RENDER_SERVICE_ID);
+const DEFAULT_HOST = IS_RENDER ? "0.0.0.0" : (process.env.HOST || "127.0.0.1");
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const WEB_DIR = resolve(ROOT, "web");
 const MAX_JSON_BYTES = 64 * 1024;
