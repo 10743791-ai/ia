@@ -200,3 +200,10 @@ textarea { resize: vertical; line-height: 1.5; font-family: ui-monospace, SFMono
 .module-note { display: block; padding-top: 11px; border-top: 1px solid var(--line); color: #77869f; font-size: 10px; line-height: 1.6; }
 @media (max-width: 1000px) { .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .module-grid { grid-template-columns: 1fr; } .module-card p { min-height: 0; } }
+
+.ai-tools-heading { margin-top: 52px; }
+.ai-tools-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ai-tools-grid .panel { min-width: 0; }
+.ai-answer { white-space: pre-wrap; line-height: 1.7; color: #dce7f7; font-size: 13px; }
+.audio-player { width: 100%; margin-top: 14px; }
+@media (max-width: 760px) { .ai-tools-grid { grid-template-columns: 1fr; } }
