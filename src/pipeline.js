@@ -2,14 +2,19 @@ import fs from "fs";
 import { execFileSync } from "child_process";
 import OpenAI from "openai";
 import "dotenv/config";
+import { validatePlan } from "./plan-validation.js";
 
 const MAX_REPAIR_ATTEMPTS = 3;
 const PLAN_FILE = "plan.json";
 const GENERATOR = "src/generator.js";
 
+if (!process.env.OPENAI_API_KEY) {
+  console.error("Falta OPENAI_API_KEY. Configúrala en el entorno o en .env.");
+  process.exit(1);
+}
 const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
-  baseURL: "https://llm.ganeshnayak.in/v1",
+  ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
 });
 
 function run(command, args) {
@@ -37,27 +42,21 @@ function generateComposition() {
 }
 
 function renderVideo() {
-
   console.log("\n🎥 Rendering final video...\n");
-
+  fs.mkdirSync("renders", { recursive: true });
+  const outputPath = "renders/final.mp4";
   run("npx", [
-
     "--yes",
-
     "hyperframes@0.8.27",
-
     "render",
-
     ".",
-
     "--output",
-
-    "renders/final.mp4"
-
+    outputPath,
   ]);
-
-  console.log("✅ Final video rendered: renders/final.mp4");
-
+  if (!fs.existsSync(outputPath) || fs.statSync(outputPath).size === 0) {
+    throw new Error("Render terminó sin crear un MP4 válido en " + outputPath);
+  }
+  console.log("✅ Final video rendered: " + outputPath);
 }
 
 function runHyperFramesCheck() {
@@ -163,64 +162,10 @@ function printIssues(issues) {
   }
 }
 
-function validatePlan(plan) {
-  if (!plan || typeof plan !== "object") {
-    throw new Error("Repair model returned a non-object plan.");
-  }
-
-  if (
-    typeof plan.title !== "string" ||
-    !Number.isFinite(Number(plan.duration)) ||
-    Number(plan.duration) <= 0 ||
-    !Array.isArray(plan.scenes) ||
-    plan.scenes.length === 0
-  ) {
-    throw new Error("Repair model returned an invalid plan structure.");
-  }
-
-  const duration = Number(plan.duration);
-
-  let previousEnd = 0;
-
-  for (let i = 0; i < plan.scenes.length; i++) {
-    const scene = plan.scenes[i];
-
-    if (
-      typeof scene.id !== "string" ||
-      !Number.isFinite(Number(scene.start)) ||
-      !Number.isFinite(Number(scene.duration)) ||
-      Number(scene.duration) <= 0 ||
-      !Array.isArray(scene.elements)
-    ) {
-      throw new Error(`Invalid scene structure at scene ${i + 1}.`);
-    }
-
-    const start = Number(scene.start);
-    const sceneDuration = Number(scene.duration);
-    const end = start + sceneDuration;
-
-    if (Math.abs(start - previousEnd) > 0.001) {
-      throw new Error(
-        `Scene timings are not contiguous at scene ${i + 1}.`
-      );
-    }
-
-    if (end > duration + 0.001) {
-      throw new Error(
-        `Scene ${i + 1} extends beyond total duration.`
-      );
-    }
-
-    previousEnd = end;
-  }
-
-  if (Math.abs(previousEnd - duration) > 0.001) {
-    throw new Error(
-      `Scene timings do not add up to total duration.`
-    );
-  }
-
-  return true;
+function validateCurrentPlan() {
+  const plan = JSON.parse(fs.readFileSync(PLAN_FILE, "utf8"));
+  validatePlan(plan);
+  return plan;
 }
 
 function extractJson(text) {
@@ -371,7 +316,9 @@ async function main() {
    * Otherwise preserve the existing plan.json workflow.
    */
   generatePlan(brief);
+  validateCurrentPlan();
   generateAssets();
+  validateCurrentPlan();
   generateComposition();
 
   for (let attempt = 0; attempt <= MAX_REPAIR_ATTEMPTS; attempt++) {
@@ -431,6 +378,7 @@ async function main() {
 
     try {
       await repairPlan(issues, attempt + 1);
+      validateCurrentPlan();
       generateComposition();
     } catch (error) {
       console.error("\n💥 Repair failed.");
