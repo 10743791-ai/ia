@@ -8,7 +8,10 @@ async function withRenderServer(t, fetchImpl) {
   const previousAccessToken = process.env.WEB_ACCESS_TOKEN;
   process.env.RENDER_API_KEY = "render-test-secret";
   process.env.WEB_ACCESS_TOKEN = "panel-test-token";
-  globalThis.fetch = fetchImpl;
+  globalThis.fetch = async (input, options) => {
+    if (String(input).startsWith("https://api.render.com/")) return fetchImpl(input, options);
+    return previousFetch(input, options);
+  };
   const server = createWebServer({ host: "0.0.0.0", port: 0 });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
