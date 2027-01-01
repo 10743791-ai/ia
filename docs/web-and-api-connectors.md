@@ -127,3 +127,42 @@ La configuración crea un servicio Node.js gratuito, ejecuta `npm install` y `np
 Para habilitar el resumen de páginas, agrega `OPENAI_API_KEY` como variable secreta desde **Environment** en Render y reinicia/redeploya el servicio. No la incluyas en `render.yaml), GitHub ni en el navegador. Los conectores adicionales se pueden configurar allí con `CONNECTORS_JSON` y las claves correspondientes.
 
 En el plan gratuito, el servicio se suspende después de 15 minutos sin tráfico y puede tardar alrededor de un minuto en despertar con la siguiente visita. El almacenamiento local no es persistente en ese plan. Para mantenerlo siempre activo y conservar archivos locales, revisa los planes y opciones de almacenamiento de Render antes de usarlo en producción.
+
+
+## Integración de administración con Render
+
+El panel incorpora una integración fija con la API oficial de Render. La API key nunca se envía al navegador ni se guarda en GitHub. Añade `RENDER_API_KEY` como variable privada del servicio que aloja Infinall AI Web.
+
+### Crear una API key con mínimo privilegio
+
+En Render, abre [Account Settings → API Keys](https://dashboard.render.com/u/settings/api-keys), crea una clave nueva y selecciona únicamente el espacio de trabajo que contiene los servicios que quieres administrar. No uses la opción **All**.
+
+Concede solamente estos permisos:
+
+- **Services: Read** — permite listar y consultar los datos básicos de los servicios.
+- **Environment variables and secret files: Write** — permite añadir, actualizar y eliminar variables directas de un servicio.
+
+No concedas **Environment variables Read**: permitiría recuperar valores secretos existentes. El panel no necesita ese permiso y nunca muestra los valores guardados. Tampoco concedas Services Read & write, Deploys Run, Workflows, Datastores, Projects u otros permisos para las funciones incluidas.
+
+Render agrupa los permisos de variables de entorno y archivos secretos en una misma categoría. Concede únicamente el nivel Write disponible para esa categoría.
+
+### Conectar la clave
+
+1. Copia la API key cuando Render la muestre; solo se muestra completa una vez.
+2. En el servicio de Render que ejecuta Infinall AI Web, abre **Environment**.
+3. Añade `RENDER_API_KEY` con el valor de la clave recién creada y guarda.
+4. Vuelve a desplegar el servicio para que el proceso cargue la variable.
+
+No pegues la clave en el panel web, en el chat ni en GitHub. Si sospechas que fue expuesta, revócala en Render y crea otra.
+
+### Funciones y límites
+
+- Lista hasta 100 servicios por página y permite cargar la página siguiente.
+- Añade o actualiza una variable usando su nombre y un valor nuevo.
+- Elimina una variable mediante su nombre exacto y una confirmación en el navegador.
+- Las respuestas de Render que contienen valores de variables se descartan en el servidor; el navegador recibe solo el resultado de la operación.
+- No permite leer ni listar valores o nombres de variables existentes, modificar la configuración general del servicio, crear o borrar servicios, ni iniciar despliegues.
+- Solo gestiona variables asignadas directamente al servicio, no variables heredadas de grupos de entorno.
+- Los cambios de variables pueden requerir un despliegue para que la aplicación los utilice. El panel no tiene permiso para iniciar despliegues; comprueba y aplícalos desde Render.
+
+La API usa rutas fijas de `api.render.com`, valida los IDs de servicio y nombres de variables, y conserva la autenticación del panel mediante `WEB_ACCESS_TOKEN`. Referencias oficiales: [permisos de API keys](https://render.com/docs/api-keys), [listar servicios](https://api-docs.render.com/reference/list-services), [actualizar una variable](https://api-docs.render.com/reference/update-env-var) y [eliminar una variable](https://api-docs.render.com/reference/delete-env-var).
