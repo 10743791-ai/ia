@@ -53,7 +53,7 @@ test("serves the dashboard and a minimal health response", async (t) => {
 
   const healthResponse = await fetch(origin + "/api/health");
   assert.equal(healthResponse.status, 200);
-  assert.deepEqual(await healthResponse.json(), { ok: true, aiEnabled: Boolean(process.env.OPENAI_API_KEY), connectorCount: 0 });
+  assert.deepEqual(await healthResponse.json(), { ok: true, aiEnabled: Boolean(process.env.OPENAI_API_KEY), geminiEnabled: Boolean(process.env.GEMINI_API_KEY), elevenLabsEnabled: Boolean(process.env.ELEVENLABS_API_KEY), renderEnabled: Boolean(process.env.RENDER_API_KEY), connectorCount: 0 });
 });
 
 test("requires an access token before listening on a network interface", () => {
