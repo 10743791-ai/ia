@@ -359,6 +359,64 @@ async function runConnector(id, input, connector) {
   return { connector: id, status: response.statusCode, data };
 }
 
+const RENDER_API_BASE = "https://api.render.com/v1";
+
+function validateRenderServiceId(value) {
+  if (typeof value !== "string" || !/^srv-[A-Za-z0-9_-]{3,120}$/.test(value)) {
+    throw httpError(400, "El ID del servicio de Render no es válido.");
+  }
+  return value;
+}
+
+function validateRenderEnvKey(value) {
+  if (typeof value !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(value)) {
+    throw httpError(400, "El nombre de la variable debe usar letras, números y guion bajo, y no puede comenzar con un número.");
+  }
+  return value;
+}
+
+async function requestRenderApi(path, { method = "GET", body } = {}) {
+  const apiKey = process.env.RENDER_API_KEY;
+  if (!apiKey) throw httpError(503, "Render no está configurado. Añade RENDER_API_KEY como variable privada del servidor.");
+  let response;
+  try {
+    response = await fetch(RENDER_API_BASE + path, {
+      method,
+      headers: {
+        Accept: "application/json",
+        Authorization: "Bearer " + apiKey,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" })
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(15_000)
+    });
+  } catch {
+    throw httpError(502, "No se pudo conectar con la API de Render.");
+  }
+  if (response.status === 204) return null;
+  if (!response.ok) {
+    if (response.status === 401) throw httpError(401, "Render rechazó la API key. Comprueba RENDER_API_KEY.");
+    if (response.status === 403) throw httpError(403, "Render denegó la operación. Comprueba los permisos de la API key y el espacio de trabajo.");
+    if (response.status === 404) throw httpError(404, "Render no encontró el servicio o la variable solicitada.");
+    if (response.status === 429) throw httpError(429, "Render alcanzó el límite de solicitudes. Inténtalo más tarde.");
+    if (response.status >= 400 && response.status < 500) throw httpError(response.status, "Render no aceptó la solicitud. Revisa el servicio y los datos enviados.");
+    throw httpError(502, "La API de Render no pudo completar la operación.");
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw httpError(502, "Render devolvió una respuesta que no se pudo leer.");
+  }
+}
+
+function decodeRenderPathPart(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw httpError(400, "La ruta de Render contiene un valor no válido.");
+  }
+}
+
 const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
 
@@ -481,7 +539,7 @@ export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env
         return;
       }
       if (req.method === "GET" && pathname === "/api/health") {
-        sendJson(res, 200, { ok: true, aiEnabled: Boolean(openai), geminiEnabled: Boolean(process.env.GEMINI_API_KEY), elevenLabsEnabled: Boolean(process.env.ELEVENLABS_API_KEY), connectorCount: Object.keys(parseConnectors()).length });
+        sendJson(res, 200, { ok: true, aiEnabled: Boolean(openai), geminiEnabled: Boolean(process.env.GEMINI_API_KEY), elevenLabsEnabled: Boolean(process.env.ELEVENLABS_API_KEY), renderEnabled: Boolean(process.env.RENDER_API_KEY), connectorCount: Object.keys(parseConnectors()).length });
         return;
       }
       authorize(req, remoteAccess);
@@ -489,6 +547,55 @@ export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env
       if (req.method === "GET" && pathname === "/api/connectors") {
         const connectors = Object.values(parseConnectors()).map(({ id, label, allowedPaths, allowedMethods }) => ({ id, label, allowedPaths, allowedMethods }));
         sendJson(res, 200, { connectors });
+        return;
+      }
+
+      if (req.method === "GET" && pathname === "/api/render/services") {
+        const cursor = requestUrl.searchParams.get("cursor");
+        if (cursor && cursor.length > 1024) throw httpError(400, "El cursor de paginación no es válido.");
+        const params = new URLSearchParams({ limit: "100" });
+        if (cursor) params.set("cursor", cursor);
+        const rows = await requestRenderApi("/services?" + params.toString());
+        const entries = Array.isArray(rows) ? rows : [];
+        const services = entries
+          .map((entry) => entry?.service)
+          .filter((service) => service && typeof service.id === "string" && /^srv-[A-Za-z0-9_-]{3,120}$/.test(service.id))
+          .map((service) => ({
+            id: service.id,
+            name: typeof service.name === "string" ? service.name : service.id,
+            type: typeof service.type === "string" ? service.type : "service",
+            region: typeof service.region === "string" ? service.region : null,
+            branch: typeof service.branch === "string" ? service.branch : null,
+            suspended: typeof service.suspended === "string" ? service.suspended : null,
+            dashboardUrl: typeof service.dashboardUrl === "string" && service.dashboardUrl.startsWith("https://dashboard.render.com/") ? service.dashboardUrl : null,
+            updatedAt: typeof service.updatedAt === "string" ? service.updatedAt : null
+          }));
+        const lastCursor = entries.length === 100 && typeof entries[entries.length - 1]?.cursor === "string"
+          ? entries[entries.length - 1].cursor
+          : null;
+        sendJson(res, 200, { services, nextCursor: lastCursor });
+        return;
+      }
+
+      const renderEnvMatch = pathname.match(/^\/api\/render\/services\/([^/]+)\/env-vars\/([^/]+)$/);
+      if (renderEnvMatch && (req.method === "PUT" || req.method === "DELETE")) {
+        const serviceId = validateRenderServiceId(decodeRenderPathPart(renderEnvMatch[1]));
+        const envVarKey = validateRenderEnvKey(decodeRenderPathPart(renderEnvMatch[2]));
+        const upstreamPath = "/services/" + encodeURIComponent(serviceId) + "/env-vars/" + encodeURIComponent(envVarKey);
+
+        if (req.method === "PUT") {
+          const input = await readJson(req);
+          if (!input || typeof input.value !== "string" || input.value.length > 10_000) {
+            throw httpError(400, "El valor de la variable debe ser texto y no superar 10.000 caracteres.");
+          }
+          // Render's response includes the variable value; deliberately discard it.
+          await requestRenderApi(upstreamPath, { method: "PUT", body: { value: input.value } });
+          sendJson(res, 200, { ok: true, message: "Variable guardada en Render. Revisa el servicio en Render para aplicar el cambio mediante un despliegue cuando corresponda." });
+          return;
+        }
+
+        await requestRenderApi(upstreamPath, { method: "DELETE" });
+        sendJson(res, 200, { ok: true, message: "Variable eliminada de Render." });
         return;
       }
       if (req.method === "POST" && pathname === "/api/gemini") {
