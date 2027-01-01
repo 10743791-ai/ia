@@ -3,7 +3,7 @@ services:
     name: infinall-ai-web
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm run web
     healthCheckPath: /api/health
     envVars:
