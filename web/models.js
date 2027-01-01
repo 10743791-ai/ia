@@ -29,7 +29,7 @@ function modelErrorMessage(error) {
   return error.message || "No se pudo completar la solicitud al modelo.";
 }
 
-function modelStatus(message, kind = "")
+function modelStatus(message, kind = "") {
   const node = modelById("model-status");
   node.textContent = message;
   node.className = "inline-status" + (kind ? " " + kind : "");
