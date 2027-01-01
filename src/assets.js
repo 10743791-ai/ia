@@ -6,9 +6,13 @@ import path from "path";
 const PLAN_FILE = "plan.json";
 const ASSET_DIR = "assets";
 
+if (!process.env.OPENAI_API_KEY) {
+  console.error("Falta OPENAI_API_KEY. Configúrala en el entorno o en .env.");
+  process.exit(1);
+}
 const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
-  baseURL: "https://llm.ganeshnayak.in/v1",
+  ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
 });
 
 const plan = JSON.parse(
