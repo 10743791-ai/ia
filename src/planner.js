@@ -1,10 +1,15 @@
 import OpenAI from "openai";
 import "dotenv/config";
 import fs from "fs";
+import { validatePlan } from "./plan-validation.js";
 
+if (!process.env.OPENAI_API_KEY) {
+  console.error("Falta OPENAI_API_KEY. Configúrala en el entorno o en .env.");
+  process.exit(1);
+}
 const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
-  baseURL: "https://llm.ganeshnayak.in/v1",
+  ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
 });
 
 // Accept the video brief from the command line.
@@ -110,30 +115,11 @@ try {
   process.exit(1);
 }
 
-// Basic validation before accepting the planning artifact.
-if (
-  typeof plan.title !== "string" ||
-  typeof plan.duration !== "number" ||
-  typeof plan.width !== "number" ||
-  typeof plan.height !== "number" ||
-  !Array.isArray(plan.scenes) ||
-  !Array.isArray(plan.assets)
-) {
-  console.error("GPT-5.5 returned an unusable planning artifact.");
-  console.error(JSON.stringify(plan, null, 2));
-  process.exit(1);
-}
-
-const totalSceneDuration = plan.scenes.reduce(
-  (sum, scene) => sum + Number(scene.duration || 0),
-  0
-);
-
-if (Math.abs(totalSceneDuration - plan.duration) > 0.01) {
-  console.error(
-    `Invalid plan: scene durations total ${totalSceneDuration}s, ` +
-      `but duration is ${plan.duration}s.`
-  );
+// Validate timing, dimensions, scenes and each element before saving.
+try {
+  validatePlan(plan);
+} catch (error) {
+  console.error("Invalid planning artifact: " + error.message);
   process.exit(1);
 }
 
