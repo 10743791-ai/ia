@@ -13,3 +13,5 @@ verification/
 *.backup.js
 *.working.js
 repair.json
+assets/
+__pycache__/

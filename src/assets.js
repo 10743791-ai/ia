@@ -1,27 +1,14 @@
-import OpenAI from "openai";
 import "dotenv/config";
 import fs from "fs";
 import path from "path";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+import { getOpenAIClient } from "./openai-client.js";
 
 const PLAN_FILE = "plan.json";
 const ASSET_DIR = "assets";
 
-if (!process.env.OPENAI_API_KEY) {
-  console.error("Falta OPENAI_API_KEY. Configúrala en el entorno o en .env.");
-  process.exit(1);
-}
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
-});
-
-const plan = JSON.parse(
-  fs.readFileSync(PLAN_FILE, "utf8")
-);
-
-fs.mkdirSync(ASSET_DIR, { recursive: true });
-
-function safeName(value = "") {
+export function safeName(value = "") {
   return String(value)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -29,11 +16,12 @@ function safeName(value = "") {
     .slice(0, 60);
 }
 
-function needsImage(element) {
+export function needsImage(element) {
   const type = String(element?.type || "").toLowerCase();
 
   return [
     "image",
+    "img",
     "icon",
     "diagram",
     "illustration",
@@ -42,7 +30,7 @@ function needsImage(element) {
   ].includes(type);
 }
 
-function buildAssetPrompt(scene, element) {
+export function buildAssetPrompt(scene, element, plan) {
   const visualDescription =
     element.content ||
     element.description ||
@@ -77,7 +65,9 @@ requires text.
 `;
 }
 
-async function generateImage(prompt) {
+// Fetches one image from GPT-Image-2. The client is injectable so tests can
+// substitute a stub instead of calling the real provider.
+export async function generateImage({ client, plan, prompt }) {
   const response = await client.images.generate({
     model: "gpt-image-2",
     prompt,
@@ -118,7 +108,47 @@ async function generateImage(prompt) {
   );
 }
 
+// Merges the planner-declared assets with the elements that now have a
+// generated .asset path. Entries are deduplicated by path; planner-declared
+// entries are kept first so they win on conflict.
+export function mergePlanAssets(plan) {
+  const generatedAssets = [];
+
+  for (const scene of plan.scenes || []) {
+    for (const element of scene.elements || []) {
+      if (element.asset) {
+        generatedAssets.push({
+          path: element.asset,
+          scene: scene.id,
+          type: element.type,
+          content: element.content || "",
+        });
+      }
+    }
+  }
+
+  const plannerAssets = Array.isArray(plan.assets) ? plan.assets : [];
+  const seenPaths = new Set();
+
+  plan.assets = [...plannerAssets, ...generatedAssets].filter((entry) => {
+    const key = typeof entry === "string" ? entry : entry?.path;
+    if (!key || seenPaths.has(key)) return false;
+    seenPaths.add(key);
+    return true;
+  });
+
+  return generatedAssets.length;
+}
+
 async function main() {
+  getOpenAIClient();
+
+  const plan = JSON.parse(
+    fs.readFileSync(PLAN_FILE, "utf8")
+  );
+
+  fs.mkdirSync(ASSET_DIR, { recursive: true });
+
   console.log("\n🖼️ Generating visual assets...\n");
 
   let generatedCount = 0;
@@ -174,13 +204,14 @@ async function main() {
 
       const prompt = buildAssetPrompt(
         scene,
-        element
+        element,
+        plan
       );
 
       console.log("   🤖 Asking GPT-Image-2...");
 
       const imageBuffer =
-        await generateImage(prompt);
+        await generateImage({ client: getOpenAIClient(), plan, prompt });
 
       fs.writeFileSync(
         outputPath,
@@ -197,26 +228,7 @@ async function main() {
     }
   }
 
-  /*
-   * Preserve the planner's asset array while also
-   * recording generated assets.
-   */
-  const generatedAssets = [];
-
-  for (const scene of plan.scenes) {
-    for (const element of scene.elements || []) {
-      if (element.asset) {
-        generatedAssets.push({
-          path: element.asset,
-          scene: scene.id,
-          type: element.type,
-          content: element.content || "",
-        });
-      }
-    }
-  }
-
-  plan.assets = generatedAssets;
+  const generatedCountFinal = mergePlanAssets(plan);
 
   fs.writeFileSync(
     PLAN_FILE,
@@ -232,7 +244,7 @@ async function main() {
   );
 
   console.log(
-    `Total assets: ${generatedAssets.length}`
+    `Total assets: ${generatedCountFinal}`
   );
 
   console.log(
@@ -240,8 +252,10 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  console.error("\n💥 Asset generation failed.");
-  console.error(error.message);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch((error) => {
+    console.error("\n💥 Asset generation failed.");
+    console.error(error.message);
+    process.exit(1);
+  });
+}

@@ -1,38 +1,12 @@
-import OpenAI from "openai";
 import "dotenv/config";
 import fs from "fs";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 import { validatePlan } from "./plan-validation.js";
+import { extractJson } from "./json-utils.js";
+import { getOpenAIClient } from "./openai-client.js";
 
-if (!process.env.OPENAI_API_KEY) {
-  console.error("Falta OPENAI_API_KEY. Configúrala en el entorno o en .env.");
-  process.exit(1);
-}
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
-});
-
-// Accept the video brief from the command line.
-// Example:
-// node src/planner.js "A 12 second ad for a developer tool..."
-const brief = process.argv.slice(2).join(" ").trim();
-
-if (!brief) {
-  console.error(
-    'Usage: node src/planner.js "your plain-language video brief"'
-  );
-  process.exit(1);
-}
-
-console.log("\n🎬 Creating video plan from brief...\n");
-console.log(`Brief: ${brief}\n`);
-
-const response = await client.chat.completions.create({
-  model: "gpt-5.5",
-  messages: [
-    {
-      role: "system",
-      content: `
+const PLANNING_SYSTEM_PROMPT = `
 You are a video planning agent.
 
 Convert the user's plain-language video brief into a structured JSON
@@ -87,50 +61,86 @@ Rules:
 - Describe motion clearly enough for a composition generator to implement.
 - Put required visual assets in the assets array.
 - Do not invent external assets when CSS/HTML elements are sufficient.
-`,
-    },
-    {
-      role: "user",
-      content: brief,
-    },
-  ],
-  max_tokens: 4000,
-});
+`;
 
-const content = response.choices[0]?.message?.content?.trim();
+// Builds the planning artifact from a brief. `client` is injectable so tests
+// can substitute a stub instead of calling the real model.
+export async function createPlan({ brief, client } = {}) {
+  if (!brief) {
+    throw new Error("Se requiere una descripción (brief) del video.");
+  }
 
-if (!content) {
-  console.error("GPT-5.5 returned no content.");
-  console.error(JSON.stringify(response, null, 2));
-  process.exit(1);
+  const response = await client.chat.completions.create({
+    model: "gpt-5.5",
+    messages: [
+      { role: "system", content: PLANNING_SYSTEM_PROMPT },
+      { role: "user", content: brief },
+    ],
+    max_tokens: 4000,
+  });
+
+  const content = response.choices[0]?.message?.content?.trim();
+
+  if (!content) {
+    throw new Error("GPT-5.5 returned no content.");
+  }
+
+  let plan;
+  try {
+    plan = extractJson(content);
+  } catch (error) {
+    throw new Error("GPT-5.5 returned invalid JSON: " + error.message);
+  }
+
+  try {
+    validatePlan(plan);
+  } catch (error) {
+    throw new Error("Invalid planning artifact: " + error.message);
+  }
+
+  return plan;
 }
 
-let plan;
+async function main() {
+  // Accept the video brief from the command line.
+  const brief = process.argv.slice(2).join(" ").trim();
 
-try {
-  plan = JSON.parse(content);
-} catch (error) {
-  console.error("GPT-5.5 returned invalid JSON:");
-  console.error(content);
-  process.exit(1);
+  if (!brief) {
+    console.error(
+      'Usage: node src/planner.js "your plain-language video brief"'
+    );
+    process.exit(1);
+  }
+
+  console.log("\n🎬 Creating video plan from brief...\n");
+  console.log(`Brief: ${brief}\n`);
+
+  getOpenAIClient();
+
+  let plan;
+  try {
+    plan = await createPlan({ brief, client: getOpenAIClient() });
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+
+  fs.writeFileSync(
+    "plan.json",
+    JSON.stringify(plan, null, 2)
+  );
+
+  console.log("✅ Planning artifact created: plan.json");
+  console.log(
+    `Scenes: ${plan.scenes.length} | ` +
+    `Duration: ${plan.duration}s | ` +
+    `Size: ${plan.width}x${plan.height}`
+  );
 }
 
-// Validate timing, dimensions, scenes and each element before saving.
-try {
-  validatePlan(plan);
-} catch (error) {
-  console.error("Invalid planning artifact: " + error.message);
-  process.exit(1);
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch((error) => {
+    console.error(error.message || error);
+    process.exit(1);
+  });
 }
-
-fs.writeFileSync(
-  "plan.json",
-  JSON.stringify(plan, null, 2)
-);
-
-console.log("✅ Planning artifact created: plan.json");
-console.log(
-  `Scenes: ${plan.scenes.length} | ` +
-  `Duration: ${plan.duration}s | ` +
-  `Size: ${plan.width}x${plan.height}`
-);

@@ -7,33 +7,16 @@ const state = {
 
 const byId = (id) => document.getElementById(id);
 
-function authHeaders() {
-  const token = byId("access-token").value.trim();
-  return token ? { Authorization: "Bearer " + token } : {};
-}
-
-async function apiFetch(path, options = {}) {
-  const headers = { ...authHeaders(), ...(options.headers || {}) };
-  if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, { ...options, headers });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(data.error || "La solicitud falló (HTTP " + response.status + ").");
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
-
 function describeApiError(error) {
-  const status = Number(error?.status || 0);
-  if (status === 401) return "Acceso no autorizado (401). Comprueba que WEB_ACCESS_TOKEN coincida exactamente con el valor configurado en Render.";
-  if (status === 403) return "Acceso denegado (403). El token fue reconocido, pero no tiene permisos para esta operación.";
-  if (status === 404) return "No se encontró el recurso solicitado (404). Comprueba la ruta y la configuración del servicio.";
-  if (status === 429) return "Se alcanzó el límite de solicitudes (429). Espera un momento y vuelve a intentarlo.";
-  if (status >= 500) return "El servidor tuvo un problema (HTTP " + status + "). Revisa los registros de Render y vuelve a intentarlo.";
-  if (!status) return "No se pudo conectar con el servidor. Comprueba tu conexión y que el servicio de Render esté activo.";
-  return error?.message || "La solicitud no pudo completarse.";
+  return describeError(error, {
+    unauthorized: "Acceso no autorizado (401). Comprueba que WEB_ACCESS_TOKEN coincida exactamente con el valor configurado en Render.",
+    forbidden: "Acceso denegado (403). El token fue reconocido, pero no tiene permisos para esta operación.",
+    notFound: "No se encontró el recurso solicitado (404). Comprueba la ruta y la configuración del servicio.",
+    limited: "Se alcanzó el límite de solicitudes (429). Espera un momento y vuelve a intentarlo.",
+    serverError: "El servidor tuvo un problema (HTTP {status}). Revisa los registros de Render y vuelve a intentarlo.",
+    unreachable: "No se pudo conectar con el servidor. Comprueba tu conexión y que el servicio de Render esté activo.",
+    fallback: "La solicitud no pudo completarse."
+  });
 }
 
 function setTokenStatus(message, kind = "") {
@@ -53,10 +36,6 @@ function setStatus(id, message, kind = "") {
   const node = byId(id);
   node.textContent = message;
   node.className = "inline-status" + (kind ? " " + kind : "");
-}
-
-function escapeForDisplay(value) {
-  return String(value ?? "");
 }
 
 function countWords(text) {

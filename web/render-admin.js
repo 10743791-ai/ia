@@ -1,32 +1,20 @@
 const renderState = { enabled: false, services: [], nextCursor: null, loading: false };
 const renderById = (id) => document.getElementById(id);
 
-function renderAuthHeaders() {
-  const token = renderById("access-token")?.value.trim() || "";
-  return token ? { Authorization: "Bearer " + token } : {};
-}
-
 async function renderApi(path, options = {}) {
-  const headers = { ...renderAuthHeaders(), ...(options.headers || {}) };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, { ...options, headers });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(data.error || "La solicitud a Render falló (HTTP " + response.status + ").");
-    error.status = response.status;
-    throw error;
-  }
-  return data;
+  return apiFetch(path, options, { errorPrefix: "La solicitud a Render falló" });
 }
 
 function renderErrorMessage(error) {
-  if (error?.status === 401) return "Acceso no autorizado (401). Comprueba WEB_ACCESS_TOKEN en Render y en el panel.";
-  if (error?.status === 403) return "Render denegó el acceso (403). Revisa los permisos de RENDER_API_KEY para este espacio de trabajo.";
-  if (error?.status === 404) return "Render no encontró el servicio o la variable indicada (404). Actualiza la lista de servicios.";
-  if (error?.status === 429) return "Render limitó las solicitudes (429). Espera un momento y vuelve a intentarlo.";
-  if (Number(error?.status) >= 500) return "Render o el servidor están temporalmente fuera de servicio (HTTP " + error.status + "). Comprueba el estado y los registros.";
-  if (!error?.status) return "No se pudo conectar con Render. Comprueba la conexión y que el servidor web esté activo.";
-  return error.message || "La operación de Render no pudo completarse.";
+  return describeError(error, {
+    unauthorized: "Acceso no autorizado (401). Comprueba WEB_ACCESS_TOKEN en Render y en el panel.",
+    forbidden: "Render denegó el acceso (403). Revisa los permisos de RENDER_API_KEY para este espacio de trabajo.",
+    notFound: "Render no encontró el servicio o la variable indicada (404). Actualiza la lista de servicios.",
+    limited: "Render limitó las solicitudes (429). Espera un momento y vuelve a intentarlo.",
+    serverError: "Render o el servidor están temporalmente fuera de servicio (HTTP {status}). Comprueba el estado y los registros.",
+    unreachable: "No se pudo conectar con Render. Comprueba la conexión y que el servidor web esté activo.",
+    fallback: "La operación de Render no pudo completarse."
+  });
 }
 
 function renderStatus(message, kind = "") {

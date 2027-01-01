@@ -69,7 +69,9 @@ export function isPublicAddress(address) {
   return true;
 }
 
-async function resolvePublicHost(hostname) {
+// The lookup is injectable so tests can simulate DNS answers while the real
+// hostname hygiene, literal-IP and address-privacy checks stay in place.
+async function resolvePublicHost(hostname, lookup = dnsLookup) {
   const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
     throw httpError(400, "El sitio apunta a un nombre local o reservado.");
@@ -81,7 +83,7 @@ async function resolvePublicHost(hostname) {
   }
   let records;
   try {
-    records = await dnsLookup(host, { all: true, verbatim: true });
+    records = await lookup(host, { all: true, verbatim: true });
   } catch {
     throw httpError(400, "No se pudo resolver el dominio.");
   }
@@ -107,16 +109,21 @@ function validateWebUrl(value, { httpsOnly = false } = {}) {
   return url;
 }
 
-function requestOnce(url, { method = "GET", headers = {}, body, maxBytes = MAX_PAGE_BYTES } = {}) {
+function defaultTransport(requestOptions, onResponse) {
+  const transport = requestOptions.protocol === "https:" ? httpsRequest : httpRequest;
+  return transport(requestOptions, onResponse);
+}
+
+function requestOnce(url, { method = "GET", headers = {}, body, maxBytes = MAX_PAGE_BYTES } = {}, deps = {}) {
   return new Promise(async (resolvePromise, rejectPromise) => {
+    const transport = deps.transport || defaultTransport;
     let address;
     try {
-      address = await resolvePublicHost(url.hostname);
+      address = await resolvePublicHost(url.hostname, deps.lookup);
     } catch (error) {
       rejectPromise(error);
       return;
     }
-    const transport = url.protocol === "https:" ? httpsRequest : httpRequest;
     const hostname = url.hostname.replace(/^\[|\]$/g, "");
     const requestOptions = {
       protocol: url.protocol,
@@ -165,10 +172,10 @@ function requestOnce(url, { method = "GET", headers = {}, body, maxBytes = MAX_P
   });
 }
 
-async function requestWithSafeRedirects(initialUrl, options = {}) {
+export async function requestWithSafeRedirects(initialUrl, options = {}, deps = {}) {
   let current = initialUrl;
   for (let redirects = 0; redirects <= REDIRECT_LIMIT; redirects += 1) {
-    const response = await requestOnce(current, options);
+    const response = await requestOnce(current, options, deps);
     if (![301, 302, 303, 307, 308].includes(response.statusCode)) return { ...response, finalUrl: current.href };
     const location = response.headers.location;
     if (!location) throw httpError(502, "El sitio devolvió una redirección incompleta.");
@@ -236,9 +243,9 @@ function parseConnectors() {
   try {
     raw = JSON.parse(process.env.CONNECTORS_JSON);
   } catch {
-    throw new Error("CONNECTORS_JSON no contiene JSON válido.");
+    throw httpError(503, "CONNECTORS_JSON no contiene JSON válido.");
   }
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("CONNECTORS_JSON debe ser un objeto.");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw httpError(503, "CONNECTORS_JSON debe ser un objeto.");
   const connectors = {};
   for (const [id, value] of Object.entries(raw)) {
     if (!/^[a-z0-9_-]{2,40}$/i.test(id) || !value || typeof value !== "object") continue;
@@ -532,18 +539,8 @@ async function generateSelectedModel(input) {
     if (!response.ok) throw httpError(response.status === 429 ? 429 : 502, "OpenAI no pudo completar la solicitud. Comprueba la clave, el modelo y los límites de tu cuenta.");
     payload = await response.json().catch(() => ({}));
   } else if (provider === "gemini") {
-    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 1600 } }),
-      signal: AbortSignal.timeout(45_000)
-    }).catch(() => { throw httpError(502, "No se pudo conectar con Gemini."); });
-    if (!response.ok) throw httpError(response.status === 429 ? 429 : 502, "Gemini no pudo completar la solicitud. Comprueba la clave, el modelo y los límites de tu cuenta.");
-    const data = await response.json().catch(() => ({}));
-    const answer = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
-    if (!answer) throw httpError(502, "Gemini devolvió una respuesta vacía.");
-    return { provider, model, answer: answer.slice(0, 30_000) };
+    const answer = await geminiGenerate({ model, prompt, apiKey: process.env.GEMINI_API_KEY, maxOutputTokens: 1600, timeoutMs: 45_000 });
+    return { provider, model, answer };
   } else {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -561,23 +558,15 @@ async function generateSelectedModel(input) {
 
 const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
-
-
-async function generateWithGemini(input) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw httpError(503, "Configura GEMINI_API_KEY en las variables privadas de Render.");
-  if (typeof input.prompt !== "string" || !input.prompt.trim() || input.prompt.length > 12_000) {
-    throw httpError(400, "Escribe una instrucción de hasta 12.000 caracteres.");
-  }
-  const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
-  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
+async function geminiGenerate({ model, prompt, apiKey, maxOutputTokens = 2048, timeoutMs = 30_000 }) {
+  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
   let response;
   try {
     response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: input.prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 2048 } }),
-      signal: AbortSignal.timeout(30_000)
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens } }),
+      signal: AbortSignal.timeout(timeoutMs)
     });
   } catch {
     throw httpError(502, "No se pudo conectar con Gemini.");
@@ -587,6 +576,16 @@ async function generateWithGemini(input) {
   const answer = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
   if (!answer) throw httpError(502, "Gemini devolvió una respuesta vacía.");
   return answer.slice(0, 30_000);
+}
+
+async function generateWithGemini(input) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw httpError(503, "Configura GEMINI_API_KEY en las variables privadas de Render.");
+  if (typeof input.prompt !== "string" || !input.prompt.trim() || input.prompt.length > 12_000) {
+    throw httpError(400, "Escribe una instrucción de hasta 12.000 caracteres.");
+  }
+  const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
+  return geminiGenerate({ model, prompt: input.prompt, apiKey, maxOutputTokens: 2048, timeoutMs: 30_000 });
 }
 
 async function synthesizeSpeech(input, res) {
@@ -681,7 +680,13 @@ export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env
         return;
       }
       if (req.method === "GET" && pathname === "/api/health") {
-        sendJson(res, 200, { ok: true, aiEnabled: Boolean(openai), geminiEnabled: Boolean(process.env.GEMINI_API_KEY), elevenLabsEnabled: Boolean(process.env.ELEVENLABS_API_KEY), renderEnabled: Boolean(process.env.RENDER_API_KEY), connectorCount: Object.keys(parseConnectors()).length });
+        let connectorCount = 0;
+        try {
+          connectorCount = Object.keys(parseConnectors()).length;
+        } catch {
+          connectorCount = 0;
+        }
+        sendJson(res, 200, { ok: true, aiEnabled: Boolean(openai), geminiEnabled: Boolean(process.env.GEMINI_API_KEY), elevenLabsEnabled: Boolean(process.env.ELEVENLABS_API_KEY), renderEnabled: Boolean(process.env.RENDER_API_KEY), connectorCount });
         return;
       }
       authorize(req, remoteAccess);

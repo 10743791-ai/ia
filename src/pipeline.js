@@ -1,21 +1,17 @@
 import fs from "fs";
 import { execFileSync } from "child_process";
-import OpenAI from "openai";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 import "dotenv/config";
 import { validatePlan } from "./plan-validation.js";
+import { extractJson } from "./json-utils.js";
+import { getOpenAIClient } from "./openai-client.js";
 
 const MAX_REPAIR_ATTEMPTS = 3;
 const PLAN_FILE = "plan.json";
 const GENERATOR = "src/generator.js";
 
-if (!process.env.OPENAI_API_KEY) {
-  console.error("Falta OPENAI_API_KEY. Configúrala en el entorno o en .env.");
-  process.exit(1);
-}
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
-});
+const getClient = getOpenAIClient;
 
 function run(command, args) {
   return execFileSync(command, args, {
@@ -24,24 +20,24 @@ function run(command, args) {
   });
 }
 
-function generatePlan(brief) {
+function defaultGeneratePlan(brief) {
   if (!brief) return;
 
   console.log("\n🧠 Generating planning artifact from brief...");
   run("node", ["src/planner.js", brief]);
 }
 
-function generateAssets() {
+function defaultGenerateAssets() {
   console.log("\n🖼️ Generating visual assets with GPT-Image-2...");
   run("node", ["src/assets.js"]);
 }
 
-function generateComposition() {
+function defaultGenerateComposition() {
   console.log("\n🎬 Generating composition from plan...");
   run("node", [GENERATOR]);
 }
 
-function renderVideo() {
+function defaultRenderVideo() {
   console.log("\n🎥 Rendering final video...\n");
   fs.mkdirSync("renders", { recursive: true });
   const outputPath = "renders/final.mp4";
@@ -59,7 +55,7 @@ function renderVideo() {
   console.log("✅ Final video rendered: " + outputPath);
 }
 
-function runHyperFramesCheck() {
+function defaultRunHyperFramesCheck() {
   console.log("\n🔍 Running HyperFrames verification gate...\n");
 
   try {
@@ -84,32 +80,22 @@ function runHyperFramesCheck() {
   }
 }
 
-function renderComposition() {
-  console.log("\n🎥 Verification passed. Rendering final MP4...\n");
-
-  fs.mkdirSync("renders", { recursive: true });
-
-  run("npx", [
-    "--yes",
-    "hyperframes@0.8.27",
-    "render",
-    ".",
-    "-o",
-    "renders/final.mp4",
-    "--format",
-    "mp4",
-    "--strict",
-  ]);
-
-  if (!fs.existsSync("renders/final.mp4")) {
-    throw new Error("Render completed but renders/final.mp4 was not created.");
-  }
-
-  console.log("\n✅ Final video rendered: renders/final.mp4");
+function defaultValidateCurrentPlan() {
+  const plan = JSON.parse(fs.readFileSync(PLAN_FILE, "utf8"));
+  validatePlan(plan);
+  return plan;
 }
 
-function collectIssues(result) {
+function defaultWriteVerificationResult(result, attempt) {
+  fs.writeFileSync(
+    `verification/check-${attempt}.json`,
+    JSON.stringify(result, null, 2)
+  );
+}
+
+export function collectIssues(result) {
   const issues = [];
+  if (!result || typeof result !== "object") return issues;
 
   for (const [sectionName, section] of Object.entries({
     lint: result.lint,
@@ -118,9 +104,11 @@ function collectIssues(result) {
     motion: result.motion,
     contrast: result.contrast,
   })) {
-    if (!section?.findings) continue;
+    if (!section || !Array.isArray(section.findings)) continue;
 
     for (const finding of section.findings) {
+      if (!finding || typeof finding !== "object") continue;
+
       issues.push({
         section: sectionName,
         code: finding.code,
@@ -162,26 +150,10 @@ function printIssues(issues) {
   }
 }
 
-function validateCurrentPlan() {
-  const plan = JSON.parse(fs.readFileSync(PLAN_FILE, "utf8"));
-  validatePlan(plan);
-  return plan;
-}
+export { extractJson };
 
-function extractJson(text) {
-  let cleaned = String(text || "").trim();
-
-  if (cleaned.startsWith("```")) {
-    cleaned = cleaned
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, "")
-      .trim();
-  }
-
-  return JSON.parse(cleaned);
-}
-
-async function repairPlan(issues, attempt) {
+async function defaultRepairPlan(issues, attempt) {
+  const apiClient = getClient();
   const currentPlan = JSON.parse(
     fs.readFileSync(PLAN_FILE, "utf8")
   );
@@ -191,10 +163,10 @@ async function repairPlan(issues, attempt) {
     : { layout: {}, css: "" };
 
   console.log(
-    `\n�� Asking GPT-5.5 to repair the composition (${attempt}/${MAX_REPAIR_ATTEMPTS})...`
+    `\n🔧 Asking GPT-5.5 to repair the composition (${attempt}/${MAX_REPAIR_ATTEMPTS})...`
   );
 
-  const response = await client.chat.completions.create({
+  const response = await apiClient.chat.completions.create({
     model: "gpt-5.5",
     messages: [
       {
@@ -306,12 +278,29 @@ For lint:
   console.log("✅ Concrete repair instructions written to repair.json.");
 }
 
-async function main() {
+/**
+ * Runs the verification/repair loop and returns an exit code.
+ * Every step that touches the environment goes through `deps`, so tests can
+ * inject fakes without spawning real subprocesses or talking to GPT-5.5.
+ */
+export async function main(deps = {}) {
+  const ensureClient = deps.ensureClient || getClient;
+  const generatePlan = deps.generatePlan || defaultGeneratePlan;
+  const generateAssets = deps.generateAssets || defaultGenerateAssets;
+  const generateComposition = deps.generateComposition || defaultGenerateComposition;
+  const validateCurrentPlan = deps.validateCurrentPlan || defaultValidateCurrentPlan;
+  const runCheck = deps.runCheck || defaultRunHyperFramesCheck;
+  const repairPlan = deps.repairPlan || defaultRepairPlan;
+  const renderVideo = deps.renderVideo || defaultRenderVideo;
+  const writeVerificationResult = deps.writeVerificationResult || defaultWriteVerificationResult;
+  const brief = deps.brief !== undefined ? deps.brief : process.argv.slice(2).join(" ").trim();
+
+  // Fail fast with a clear message when the API key is missing.
+  ensureClient();
+
   fs.mkdirSync("verification", { recursive: true });
   // Do not carry repair CSS from a previous video into a new run.
   if (fs.existsSync("repair.json")) fs.rmSync("repair.json");
-
-  const brief = process.argv.slice(2).join(" ").trim();
 
   /*
    * If a brief is supplied, create a fresh planning artifact first.
@@ -328,40 +317,23 @@ async function main() {
       `\n========== VERIFICATION ATTEMPT ${attempt + 1} ==========\n`
     );
 
-    const result = runHyperFramesCheck();
+    const result = await runCheck(attempt + 1);
 
-    fs.writeFileSync(
-      `verification/check-${attempt + 1}.json`,
-      JSON.stringify(result, null, 2)
-    );
+    writeVerificationResult(result, attempt + 1);
 
-    if (result.ok === true) {
+    if (result && result.ok === true) {
 
-
-
-      console.log("\\n✅ HyperFrames gate PASSED.\\n");
-
-
+      console.log("\n✅ HyperFrames gate PASSED.\n");
 
       console.log("Verification complete.");
 
-
-
       renderVideo();
 
-
-
-      console.log("\\n🎉 End-to-end pipeline complete.");
-
-
+      console.log("\n🎉 End-to-end pipeline complete.");
 
       console.log("🎥 Video: renders/final.mp4");
 
-
-
-      return;
-
-
+      return 0;
 
     }
 
@@ -375,7 +347,7 @@ async function main() {
       console.error(
         "The generator refuses to produce a final video."
       );
-      process.exit(1);
+      return 1;
     }
 
     try {
@@ -388,13 +360,20 @@ async function main() {
       console.error(
         "The generator refuses to silently continue with an invalid composition."
       );
-      process.exit(1);
+      return 1;
     }
   }
+
+  // The loop always returns inside the conditions above; reach 1 for safety.
+  return 1;
 }
 
-main().catch((error) => {
-  console.error("\n💥 Pipeline failed.");
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main()
+    .then((code) => process.exit(code))
+    .catch((error) => {
+      console.error("\n💥 Pipeline failed.");
+      console.error(error);
+      process.exit(1);
+    });
+}

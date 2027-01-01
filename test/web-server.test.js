@@ -102,3 +102,29 @@ test("validates the access token on protected endpoints while keeping the health
   assert.deepEqual(payload, { connectors: [] });
   assert.equal(JSON.stringify(payload).includes("unit-test-web-access-token"), false);
 });
+
+test("health probe stays green even with a malformed CONNECTORS_JSON", async (t) => {
+  const previous = process.env.CONNECTORS_JSON;
+  process.env.CONNECTORS_JSON = "{\"openai\": NOT-JSON}";
+  const server = createWebServer({ host: "127.0.0.1", port: 0 });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(async () => {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    if (previous === undefined) delete process.env.CONNECTORS_JSON;
+    else process.env.CONNECTORS_JSON = previous;
+  });
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const health = await fetch(origin + "/api/health");
+  assert.equal(health.status, 200);
+  const body = await health.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.connectorCount, 0);
+
+  const connectors = await fetch(origin + "/api/connectors");
+  assert.equal(connectors.status, 503);
+  const connectorsBody = await connectors.json();
+  assert.match(connectorsBody.error, /CONNECTORS_JSON/);
+});

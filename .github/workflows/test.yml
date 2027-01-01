@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Check JavaScript syntax
         run: |
           node --check src/plan-validation.js
@@ -29,10 +29,8 @@ jobs:
           node --check src/assets.js
           node --check src/generator.js
           node --check src/pipeline.js
-          node --check server.js
-          node --check web/app.js
-          node --check web/render-admin.js
-          node --check web/models.js
+          node --check test-api.js
+          npm run web:check
       - name: Run JavaScript tests
         run: npm test
       - name: Run math and thermal lab tests

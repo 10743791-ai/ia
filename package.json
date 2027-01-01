@@ -1,8 +1,10 @@
 {
-  "name": "myproject",
+  "name": "infinall-ai",
   "private": true,
+  "description": "Infinall AI — pipeline de texto a vídeo con HyperFrames, panel web y laboratorios educativos.",
   "type": "module",
   "scripts": {
+    "start": "node server.js",
     "dev": "npx --yes hyperframes@0.8.27 preview",
     "check": "npx --yes hyperframes@0.8.27 check",
     "render": "npx --yes hyperframes@0.8.27 render",
@@ -23,7 +25,7 @@
     "labs:antivirus": "python labs/antivirus_triage.py",
     "labs:lidar": "python labs/lidar3d_lab.py",
     "web": "node server.js",
-    "web:check": "node --check server.js && node --check web/app.js && node --check web/models.js && node --check web/render-admin.js"
+    "web:check": "node --check server.js && node --check web/common.js && node --check web/app.js && node --check web/models.js && node --check web/render-admin.js"
   },
   "dependencies": {
     "dotenv": "^17.4.2",

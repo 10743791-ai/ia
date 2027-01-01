@@ -1,32 +1,20 @@
 const modelUiState = { providers: [], loading: false };
 const modelById = (id) => document.getElementById(id);
 
-function modelAuthHeaders() {
-  const token = modelById("access-token")?.value.trim() || "";
-  return token ? { Authorization: "Bearer " + token } : {};
-}
-
 async function modelApi(path, options = {}) {
-  const headers = { ...modelAuthHeaders(), ...(options.headers || {}) };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, { ...options, headers });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(payload.error || "La solicitud falló (HTTP " + response.status + ").");
-    error.status = response.status;
-    throw error;
-  }
-  return payload;
+  return apiFetch(path, options);
 }
 
 function modelErrorMessage(error) {
-  if (error?.status === 401) return "El token de acceso falta o no coincide con WEB_ACCESS_TOKEN en Render.";
-  if (error?.status === 403) return "El servidor denegó esta operación (403). Comprueba los permisos de acceso.";
-  if (error?.status === 404) return "No se encontró el recurso del proveedor (404). Actualiza el catálogo e inténtalo otra vez.";
-  if (error?.status === 429) return "El proveedor limitó las solicitudes (429). Espera un momento antes de volver a intentarlo.";
-  if (Number(error?.status) >= 500) return "El servidor o el proveedor tuvo un error (HTTP " + error.status + "). Revisa los registros y vuelve a intentarlo.";
-  if (!error?.status) return "No se pudo conectar con el servidor. Comprueba tu conexión.";
-  return error.message || "No se pudo completar la solicitud al modelo.";
+  return describeError(error, {
+    unauthorized: "El token de acceso falta o no coincide con WEB_ACCESS_TOKEN en Render.",
+    forbidden: "El servidor denegó esta operación (403). Comprueba los permisos de acceso.",
+    notFound: "No se encontró el recurso del proveedor (404). Actualiza el catálogo e inténtalo otra vez.",
+    limited: "El proveedor limitó las solicitudes (429). Espera un momento antes de volver a intentarlo.",
+    serverError: "El servidor o el proveedor tuvo un error (HTTP {status}). Revisa los registros y vuelve a intentarlo.",
+    unreachable: "No se pudo conectar con el servidor. Comprueba tu conexión.",
+    fallback: "No se pudo completar la solicitud al modelo."
+  });
 }
 
 function modelStatus(message, kind = "") {

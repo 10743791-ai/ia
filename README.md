@@ -116,7 +116,7 @@ Run the plan-validation test suite with:
 npm test
 ```
 
-The tests cover valid plans, timing gaps, duration mismatches, invalid dimensions, malformed elements, and duplicate scene IDs.
+The tests cover valid plans, timing gaps, duration mismatches, invalid dimensions, malformed elements, and duplicate scene IDs (`test/plan-validation.test.js`), as well as the web panel (`test/web-server.test.js`: address validation, text extraction, connector path safety, health check and access token), the Render administration routes (`test/render-admin.test.js`) and the multi-model catalog/chat endpoints (`test/models.test.js`).
 
 ---
 
@@ -340,9 +340,6 @@ renders/final.mp4
 ## Project Structure
 
 ```text
-## Project Structure
-
-```text
 infinall_ai/
 ├── src/
 │   ├── plan-validation.js
@@ -350,31 +347,25 @@ infinall_ai/
 │   ├── planner.js
 │   ├── assets.js
 │   └── generator.js
-├── assets/
-│   └── Generated visual assets
-├── verification/
-│   └── HyperFrames verification results
-├── renders/
-│   └── Rendered MP4 output
-├── submission/
-│   ├── brief-1-water/
-│   │   ├── brief.txt
-│   │   ├── check.json
-│   │   └── final.mp4
-│   ├── brief-2-coding/
-│   │   ├── brief.txt
-│   │   ├── check.json
-│   │   └── final.mp4
-│   └── brief-3-productivity/
-│       ├── brief.txt
-│       ├── check.json
-│       └── final.mp4
-├── plan.json
+├── web/
+│   ├── index.html        # Dashboard del panel web
+│   ├── app.js            # Lector, análisis y conectores API
+│   ├── models.js         # Catálogo y chat de modelos multiplataforma
+│   ├── render-admin.js   # Administración de servicios Render
+│   └── styles.css
+├── test/                 # Tests Node.js (planner, server, render, models)
+├── labs/                 # Laboratorios educativos en Python
+├── docs/                 # Guías (IAM, x86, MCP, memoria, LiDAR, etc.)
+├── assets/               # Generated visual assets (ignorado por Git)
+├── verification/         # HyperFrames verification results (ignorado por Git)
+├── renders/              # Rendered MP4 output (ignorado por Git)
+├── plan.json             # Planning artifact (generado; revisable)
 ├── hyperframes.json
 ├── meta.json
-├── index.html
+├── index.html            # Composición HyperFrames (generada)
 ├── package.json
 ├── package-lock.json
+├── server.js             # Panel web y conectores API
 └── .gitignore
 ```
 
