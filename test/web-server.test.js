@@ -69,3 +69,36 @@ test("requires an access token before listening on a network interface", () => {
     else process.env.WEB_ACCESS_TOKEN = previous;
   }
 });
+
+
+test("validates the access token on protected endpoints while keeping the health probe public", async (t) => {
+  const previous = process.env.WEB_ACCESS_TOKEN;
+  process.env.WEB_ACCESS_TOKEN = "unit-test-web-access-token";
+  const server = createWebServer({ host: "127.0.0.1", port: 0 });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(async () => {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    if (previous === undefined) delete process.env.WEB_ACCESS_TOKEN;
+    else process.env.WEB_ACCESS_TOKEN = previous;
+  });
+
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const health = await fetch(origin + "/api/health");
+  assert.equal(health.status, 200);
+  const missing = await fetch(origin + "/api/connectors");
+  assert.equal(missing.status, 401);
+  const invalid = await fetch(origin + "/api/connectors", {
+    headers: { Authorization: "Bearer incorrect-token" }
+  });
+  assert.equal(invalid.status, 401);
+  const valid = await fetch(origin + "/api/connectors", {
+    headers: { Authorization: "Bearer unit-test-web-access-token" }
+  });
+  assert.equal(valid.status, 200);
+  const payload = await valid.json();
+  assert.deepEqual(payload, { connectors: [] });
+  assert.equal(JSON.stringify(payload).includes("unit-test-web-access-token"), false);
+});

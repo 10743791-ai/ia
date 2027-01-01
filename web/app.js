@@ -1,7 +1,8 @@
 const state = {
   page: null,
   connectors: [],
-  aiEnabled: false
+  aiEnabled: false,
+  statusRequestId: 0
 };
 
 const byId = (id) => document.getElementById(id);
@@ -22,6 +23,24 @@ async function apiFetch(path, options = {}) {
     throw error;
   }
   return data;
+}
+
+function describeApiError(error) {
+  const status = Number(error?.status || 0);
+  if (status === 401) return "Acceso no autorizado (401). Comprueba que WEB_ACCESS_TOKEN coincida exactamente con el valor configurado en Render.";
+  if (status === 403) return "Acceso denegado (403). El token fue reconocido, pero no tiene permisos para esta operación.";
+  if (status === 404) return "No se encontró el recurso solicitado (404). Comprueba la ruta y la configuración del servicio.";
+  if (status === 429) return "Se alcanzó el límite de solicitudes (429). Espera un momento y vuelve a intentarlo.";
+  if (status >= 500) return "El servidor tuvo un problema (HTTP " + status + "). Revisa los registros de Render y vuelve a intentarlo.";
+  if (!status) return "No se pudo conectar con el servidor. Comprueba tu conexión y que el servicio de Render esté activo.";
+  return error?.message || "La solicitud no pudo completarse.";
+}
+
+function setTokenStatus(message, kind = "") {
+  const node = byId("token-status");
+  if (!node) return;
+  node.textContent = message;
+  node.className = "token-status" + (kind ? " " + kind : "");
 }
 
 function setBusy(button, busy, label) {
@@ -104,24 +123,46 @@ function renderPage(page) {
 }
 
 async function loadStatus() {
+  const requestId = ++state.statusRequestId;
+  setTokenStatus("Verificando el acceso al servidor…");
   try {
-    const health = await fetch("/api/health").then((response) => response.json());
+    const healthResponse = await fetch("/api/health");
+    const health = await healthResponse.json().catch(() => ({}));
+    if (!healthResponse.ok) {
+      const error = new Error(health.error || "No se pudo consultar el estado del servidor.");
+      error.status = healthResponse.status;
+      throw error;
+    }
+    if (requestId !== state.statusRequestId) return;
+
     state.aiEnabled = Boolean(health.aiEnabled);
     byId("eleven-button").disabled = !health.elevenLabsEnabled;
     setStatus("eleven-status", health.elevenLabsEnabled ? "ElevenLabs está listo." : "Configura ELEVENLABS_API_KEY en Render para activar la voz.");
-    byId("server-status").textContent = "Servidor conectado";
-    byId("status-dot").classList.add("online");
     byId("ai-note").textContent = state.aiEnabled ? "Resumen con IA disponible." : "Configura OPENAI_API_KEY para activar el resumen.";
+
     const data = await apiFetch("/api/connectors");
+    if (requestId !== state.statusRequestId) return;
+
     state.connectors = data.connectors || [];
     renderConnectors();
+    byId("server-status").textContent = "Servidor conectado";
+    byId("status-dot").classList.add("online");
+    setTokenStatus(byId("access-token").value.trim()
+      ? "Token verificado correctamente."
+      : "Servidor disponible; no se necesita token en este entorno.");
+    setStatus("api-status", state.connectors.length
+      ? "Conexión validada. Los conectores están disponibles."
+      : "Conexión validada. No hay conectores configurados.", state.connectors.length ? "success" : "");
   } catch (error) {
-    byId("server-status").textContent = error.status === 401 ? "Token requerido" : "Acceso pendiente";
+    if (requestId !== state.statusRequestId) return;
+    byId("server-status").textContent = error.status === 401
+      ? "Token requerido"
+      : error.status === 403 ? "Acceso denegado" : "Acceso pendiente";
     byId("status-dot").classList.remove("online");
-    const message = error.status === 401
-      ? "El servidor rechazó el acceso. Pega el mismo WEB_ACCESS_TOKEN configurado en Render en «Acceso del servidor» y sal del campo para volver a intentarlo."
-      : error.message;
+    const message = describeApiError(error);
+    setTokenStatus(message, "error");
     setStatus("api-status", message, "error");
+    state.connectors = [];
     renderConnectors();
   }
 }
@@ -190,7 +231,7 @@ byId("read-form").addEventListener("submit", async (event) => {
     renderPage(page);
     setStatus("read-status", "Contenido extraído correctamente.", "success");
   } catch (error) {
-    setStatus("read-status", error.message, "error");
+    setStatus("read-status", describeApiError(error), "error");
   } finally {
     setBusy(button, false);
   }
@@ -210,7 +251,7 @@ byId("summarize-button").addEventListener("click", async () => {
     byId("summary-box").hidden = false;
     setStatus("read-status", "Resumen generado.", "success");
   } catch (error) {
-    setStatus("read-status", error.message, "error");
+    setStatus("read-status", describeApiError(error), "error");
   } finally {
     setBusy(button, false);
   }
@@ -254,10 +295,10 @@ byId("connector-form").addEventListener("submit", async (event) => {
   } catch (error) {
     byId("api-output").hidden = false;
     byId("api-empty").hidden = true;
-    byId("api-output").textContent = error.message;
+    byId("api-output").textContent = describeApiError(error);
     byId("api-badge").textContent = "Error";
     byId("api-result-title").textContent = "No se pudo completar la solicitud";
-    setStatus("api-status", error.message, "error");
+    setStatus("api-status", describeApiError(error), "error");
   } finally {
     setBusy(button, false);
   }
@@ -276,8 +317,10 @@ byId("eleven-form").addEventListener("submit", async (event) => {
       body: JSON.stringify({ text: byId("eleven-text").value, voiceId: byId("eleven-voice").value.trim() })
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.error || "No se pudo generar el audio.");
+      const payload = await response.json().catch(() => ({}));
+      const error = new Error(payload.error || "No se pudo generar el audio.");
+      error.status = response.status;
+      throw error;
     }
     const audioBlob = await response.blob();
     if (elevenAudioUrl) URL.revokeObjectURL(elevenAudioUrl);
@@ -286,11 +329,29 @@ byId("eleven-form").addEventListener("submit", async (event) => {
     byId("eleven-audio").hidden = false;
     setStatus("eleven-status", "Audio generado correctamente.", "success");
   } catch (error) {
-    setStatus("eleven-status", error.message, "error");
+    setStatus("eleven-status", describeApiError(error), "error");
   } finally {
     setBusy(button, false);
   }
 });
 
-byId("access-token").addEventListener("change", loadStatus);
+let tokenValidationTimer = null;
+byId("access-token").addEventListener("input", () => {
+  window.clearTimeout(tokenValidationTimer);
+  setTokenStatus(byId("access-token").value.trim()
+    ? "Token actualizado. Verificando automáticamente…"
+    : "Comprobando el acceso sin token…");
+  tokenValidationTimer = window.setTimeout(loadStatus, 500);
+});
+
+byId("toggle-access-token").addEventListener("click", () => {
+  const input = byId("access-token");
+  const button = byId("toggle-access-token");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  button.textContent = show ? "Ocultar" : "Mostrar";
+  button.setAttribute("aria-pressed", String(show));
+  button.setAttribute("aria-label", show ? "Ocultar token de acceso" : "Mostrar token de acceso");
+});
+
 loadStatus();

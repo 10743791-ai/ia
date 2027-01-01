@@ -103,3 +103,29 @@ test("Render routes reject invalid service IDs and variable names", async (t) =>
   const badKey = await fetch(origin + "/api/render/services/srv-dcrjanfb9u1s73ana7j0/env-vars/BAD%2FKEY", { method: "DELETE", headers: auth });
   assert.equal(badKey.status, 400);
 });
+
+
+test("Render administration reports permission failures and server outages safely", async (t) => {
+  let upstreamStatus = 403;
+  const origin = await withRenderServer(t, async (_url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer render-test-secret");
+    return new Response(JSON.stringify({ message: "upstream-private-detail" }), {
+      status: upstreamStatus,
+      headers: { "Content-Type": "application/json" }
+    });
+  });
+  const missingToken = await fetch(origin + "/api/render/services");
+  assert.equal(missingToken.status, 401);
+  const forbidden = await fetch(origin + "/api/render/services", { headers: auth });
+  assert.equal(forbidden.status, 403);
+  const forbiddenPayload = await forbidden.json();
+  assert.match(forbiddenPayload.error, /permisos de la API key/i);
+  assert.equal(JSON.stringify(forbiddenPayload).includes("upstream-private-detail"), false);
+  assert.equal(JSON.stringify(forbiddenPayload).includes("render-test-secret"), false);
+  upstreamStatus = 500;
+  const unavailable = await fetch(origin + "/api/render/services", { headers: auth });
+  assert.equal(unavailable.status, 502);
+  const unavailablePayload = await unavailable.json();
+  assert.match(unavailablePayload.error, /no pudo completar/i);
+  assert.equal(JSON.stringify(unavailablePayload).includes("upstream-private-detail"), false);
+});

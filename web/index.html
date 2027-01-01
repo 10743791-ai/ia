@@ -36,10 +36,15 @@
         <strong>Acceso del servidor</strong>
         <p>Solo se necesita cuando el administrador habilita el acceso remoto.</p>
       </div>
-      <label class="token-field">
-        <span>Token de acceso</span>
-        <input id="access-token" type="password" autocomplete="off" placeholder="Opcional en localhost" aria-label="Token de acceso del servidor">
-      </label>
+      <div class="token-field">
+        <label for="access-token">Token de acceso</label>
+        <div class="token-control">
+          <input id="access-token" type="password" autocomplete="off" spellcheck="false" placeholder="Pega WEB_ACCESS_TOKEN si se solicita" aria-describedby="token-help token-status">
+          <button class="button secondary token-toggle" id="toggle-access-token" type="button" aria-label="Mostrar token de acceso" aria-pressed="false">Mostrar</button>
+        </div>
+        <p class="microcopy" id="token-help">Se verifica automáticamente al escribir. El token no se guarda en el navegador.</p>
+        <span class="token-status" id="token-status" role="status" aria-live="polite">Comprobando acceso…</span>
+      </div>
     </section>
 
 

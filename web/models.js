@@ -19,7 +19,17 @@ async function modelApi(path, options = {}) {
   return payload;
 }
 
-function modelStatus(message, kind = "") {
+function modelErrorMessage(error) {
+  if (error?.status === 401) return "El token de acceso falta o no coincide con WEB_ACCESS_TOKEN en Render.";
+  if (error?.status === 403) return "El servidor denegó esta operación (403). Comprueba los permisos de acceso.";
+  if (error?.status === 404) return "No se encontró el recurso del proveedor (404). Actualiza el catálogo e inténtalo otra vez.";
+  if (error?.status === 429) return "El proveedor limitó las solicitudes (429). Espera un momento antes de volver a intentarlo.";
+  if (Number(error?.status) >= 500) return "El servidor o el proveedor tuvo un error (HTTP " + error.status + "). Revisa los registros y vuelve a intentarlo.";
+  if (!error?.status) return "No se pudo conectar con el servidor. Comprueba tu conexión.";
+  return error.message || "No se pudo completar la solicitud al modelo.";
+}
+
+function modelStatus(message, kind = "")
   const node = modelById("model-status");
   node.textContent = message;
   node.className = "inline-status" + (kind ? " " + kind : "");
@@ -101,10 +111,7 @@ async function loadModelCatalog() {
     updateModelOptions();
     modelStatus("Catálogo actualizado. Selecciona un proveedor y un modelo.", "success");
   } catch (error) {
-    const message = error.status === 401
-      ? "El WEB_ACCESS_TOKEN no coincide con el configurado en Render. Copia el mismo valor en ambos lugares."
-      : error.message;
-    modelStatus(message, "error");
+    modelStatus(modelErrorMessage(error), "error");
     modelById("models-summary").textContent = "No se pudo cargar el catálogo.";
   } finally {
     modelUiState.loading = false;
@@ -139,7 +146,7 @@ modelById("model-chat-form")?.addEventListener("submit", async (event) => {
     modelById("model-result").hidden = false;
     modelStatus("Respuesta recibida correctamente.", "success");
   } catch (error) {
-    modelStatus(error.message, "error");
+    modelStatus(modelErrorMessage(error), "error");
   } finally {
     button.disabled = !modelById("model-name").value;
     button.textContent = "Enviar al modelo →";

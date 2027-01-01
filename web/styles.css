@@ -240,3 +240,24 @@ textarea { resize: vertical; line-height: 1.5; font-family: ui-monospace, SFMono
 #models-refresh { padding: 9px 12px; }
 #model-config-note { margin-top: 10px; }
 @media (max-width: 520px) { .model-select-grid { grid-template-columns: 1fr; } }
+
+
+/* Accessible token controls and small-screen refinements */
+.token-control { display: flex; align-items: stretch; gap: 8px; }
+.token-control input { flex: 1; min-width: 0; }
+.token-toggle { min-width: 82px; justify-content: center; }
+.token-status { display: block; margin-top: 7px; color: var(--muted); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.token-status.success { color: #76ddb5; }
+.token-status.error { color: #ff9b9b; }
+:where(a, button, input, select, textarea):focus-visible { outline: 2px solid #8bc8ff; outline-offset: 3px; }
+@media (max-width: 520px) {
+  .token-control { flex-direction: column; }
+  .token-toggle { width: 100%; min-height: 44px; }
+  input, select, textarea { font-size: 16px; }
+  .field-row { flex-direction: column; align-items: stretch; gap: 0; }
+  .field-row > div:first-child { width: 100%; flex: 1 1 auto; }
+  .result-header { flex-wrap: wrap; }
+  .button { min-height: 44px; }
+  .topbar-right { min-width: 0; }
+  .server-status { font-size: 10px; }
+}
