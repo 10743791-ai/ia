@@ -12,3 +12,4 @@ verification/
 .hyperframes/
 *.backup.js
 *.working.js
+repair.json
