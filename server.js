@@ -283,6 +283,40 @@ function isLoopbackHost(host) {
   return ["127.0.0.1", "::1", "localhost"].includes(host);
 }
 
+function ipv4ToNumber(address) {
+  if (isIP(address) !== 4) return null;
+  const parts = address.split(".").map(Number);
+  return (((parts[0] * 256 + parts[1]) * 256 + parts[2]) * 256 + parts[3]) >>> 0;
+}
+
+function parseIpAllowlist(value = process.env.IP_ALLOWLIST_CIDRS || "") {
+  return value.split(",").map((entry) => entry.trim()).filter(Boolean).map((entry) => {
+    const [network, prefixText, ...extra] = entry.split("/");
+    const ip = ipv4ToNumber(network);
+    const prefix = prefixText === undefined ? 32 : Number(prefixText);
+    if (ip === null || extra.length || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
+      throw new Error("IP_ALLOWLIST_CIDRS contiene una red IPv4/CIDR no válida: " + entry);
+    }
+    const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+    return { network: (ip & mask) >>> 0, mask };
+  });
+}
+
+function isIpAllowed(address, ranges) {
+  const ip = ipv4ToNumber(address);
+  return ip !== null && ranges.some((range) => ((ip & range.mask) >>> 0) === range.network);
+}
+
+function enforceIpAllowlist(req, ranges) {
+  if (!ranges.length) return;
+  // Render's edge sets CF-Connecting-IP. Do not trust X-Forwarded-For,
+  // because clients can supply spoofed values in that header.
+  const clientIp = String(req.headers["cf-connecting-ip"] || "").trim();
+  if (!isIpAllowed(clientIp, ranges)) {
+    throw httpError(403, "Tu dirección IP no está autorizada para acceder a Infinall AI.");
+  }
+}
+
 function authorize(req, remoteAccess) {
   if (!remoteAccess && !process.env.WEB_ACCESS_TOKEN) return;
   const expected = process.env.WEB_ACCESS_TOKEN || "";
@@ -413,11 +447,14 @@ async function serveStatic(pathname, res) {
 export function createWebServer({ host = process.env.HOST || "127.0.0.1", port = Number(process.env.PORT || 3000) } = {}) {
   const remoteAccess = !isLoopbackHost(host);
   if (remoteAccess && !process.env.WEB_ACCESS_TOKEN) throw new Error("Para escuchar fuera de localhost debes configurar WEB_ACCESS_TOKEN.");
+  const ipAllowlist = parseIpAllowlist();
 
   return createServer(async (req, res) => {
     try {
       const requestUrl = new URL(req.url || "/", "http://" + (req.headers.host || "localhost"));
       const pathname = requestUrl.pathname;
+      // Keep Render's health check public; restrict the panel and all other routes.
+      if (!(req.method === "GET" && pathname === "/api/health")) enforceIpAllowlist(req, ipAllowlist);
       if (!pathname.startsWith("/api/")) {
         if (req.method !== "GET") throw httpError(405, "Método no permitido.");
         await serveStatic(pathname, res);
