@@ -58,6 +58,10 @@ class IamPolicyAuditTests(unittest.TestCase):
         policy = {"Statement": {"Effect": "Allow", "Action": "iam:PassRole", "Resource": "*"}}
         self.assertEqual(analyze_policy(policy)[0]["severity"], "HIGH")
 
+    def test_detects_sensitive_iam_action_family(self):
+        policy = {"Statement": {"Effect": "Allow", "Action": "iam:AttachRolePolicy", "Resource": "arn:aws:iam::123456789012:role/demo"}}
+        self.assertEqual(analyze_policy(policy)[0]["severity"], "MEDIUM")
+
     def test_ignores_deny_and_narrow_read_only_policy(self):
         policy = {"Statement": [
             {"Effect": "Deny", "Action": "*", "Resource": "*"},
