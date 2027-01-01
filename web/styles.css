@@ -207,3 +207,24 @@ textarea { resize: vertical; line-height: 1.5; font-family: ui-monospace, SFMono
 .ai-answer { white-space: pre-wrap; line-height: 1.7; color: #dce7f7; font-size: 13px; }
 .audio-player { width: 100%; margin-top: 14px; }
 @media (max-width: 760px) { .ai-tools-grid { grid-template-columns: 1fr; } }
+
+
+/* Render administration panel: only actions exposed by the scoped API key. */
+.render-heading { margin-top: 52px; }
+.render-admin-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .8fr); gap: 16px; margin-bottom: 54px; }
+.render-panel, .render-permissions { min-width: 0; }
+.render-toolbar { display: grid; gap: 8px; }
+.render-toolbar-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.render-service-summary { margin: 14px 0 20px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 11px; color: var(--muted); font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; }
+.render-service-summary strong { color: #e8f0ff; }
+.render-service-summary a { color: #9bcaff; text-decoration: none; }
+.render-form { display: grid; gap: 9px; margin-top: 19px; padding-top: 17px; border-top: 1px solid var(--line); }
+.render-form .eyebrow { margin-bottom: 2px; }
+.render-form input { width: 100%; }
+.render-form .button { justify-self: start; margin-top: 4px; }
+.render-delete-form { margin-top: 23px; }
+.button.danger { color: #ffd9df; border: 1px solid rgba(255,110,130,.35); background: rgba(145,35,57,.22); }
+.render-permissions ul { padding-left: 19px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+.render-permissions li + li { margin-top: 8px; }
+.render-permissions .module-link { margin-top: 16px; }
+@media (max-width: 760px) { .render-admin-grid { grid-template-columns: 1fr; } }
