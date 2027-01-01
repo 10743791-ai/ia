@@ -400,10 +400,10 @@ async function synthesizeSpeech(input, res) {
   const modelId = (process.env.ELEVENLABS_MODEL || "eleven_v4").replace(/[^a-zA-Z0-9._-]/g, "");
   let response;
   try {
-    response = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voiceId), {
+    response = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voiceId) + "?output_format=mp3_44100_128", {
       method: "POST",
       headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
-      body: JSON.stringify({ text: input.text, model_id: modelId, output_format: "mp3_44100_128" }),
+      body: JSON.stringify({ text: input.text, model_id: modelId }),
       signal: AbortSignal.timeout(45_000)
     });
   } catch {
