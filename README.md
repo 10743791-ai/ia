@@ -489,3 +489,15 @@ npm run web
 Abre http://127.0.0.1:3000. El lector funciona sin clave de OpenAI; el resumen con IA requiere `OPENAI_API_KEY`. Los conectores externos se declaran mediante `CONNECTORS_JSON`, con rutas y métodos permitidos de forma explícita. Las claves permanecen en el servidor.
 
 Consulta la [guía de lector web y conectores API](docs/web-and-api-connectors.md). Pruebas: `npm run web:check` y `npm test`. Por defecto el servidor solo escucha en localhost.
+
+ 
+## Centro unificado de módulos
+
+El panel web incluye un lanzador central para acceder a los proyectos relacionados:
+
+- **BloxBot:** análisis defensivo de scripts Roblox. El escaneo permanece local y es de solo lectura; no se ejecutan los scripts analizados.
+- **Daniel (IA Doble):** extensión de Edge que utiliza la API de Gemini y conserva sus claves en el almacenamiento del navegador. Instálala desde su propio repositorio.
+- **ElevenLabs:** acceso al espacio de trabajo de voz y audio. La cuenta, las claves y los créditos se gestionan en ElevenLabs.
+- **Infinall AI Vídeo:** el pipeline de vídeo sigue siendo un flujo independiente y utiliza sus propias dependencias y credenciales.
+
+El panel es un punto de entrada unificado, no un proxy que recopila claves de terceros ni un ejecutor remoto de herramientas locales. Los módulos mantienen sus límites de seguridad y se abren en sus entornos correspondientes. No pegues claves API en GitHub ni en el panel público.
