@@ -417,6 +417,146 @@ function decodeRenderPathPart(value) {
   }
 }
 
+const MODEL_PROVIDER_CONFIG = {
+  openai: { label: "OpenAI · GPT", keyEnv: "OPENAI_API_KEY" },
+  gemini: { label: "Google · Gemini", keyEnv: "GEMINI_API_KEY" },
+  openrouter: { label: "OpenRouter · varios proveedores", keyEnv: "OPENROUTER_API_KEY" }
+};
+const modelCatalogCache = new Map();
+const MODEL_CATALOG_TTL_MS = 120_000;
+
+async function fetchProviderJson(url, headers = {}) {
+  let response;
+  try {
+    response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+  } catch {
+    throw httpError(502, "No se pudo conectar con el proveedor de modelos.");
+  }
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) throw httpError(502, "El proveedor rechazó la clave API configurada.");
+    if (response.status === 429) throw httpError(429, "El proveedor limitó las consultas de modelos.");
+    throw httpError(502, "No se pudo obtener el catálogo de modelos del proveedor.");
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw httpError(502, "El proveedor devolvió un catálogo no válido.");
+  }
+}
+
+function normalizeModel(id, name = id) {
+  if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,199}$/.test(id)) return null;
+  return { id, name: typeof name === "string" && name.trim() ? name.trim().slice(0, 160) : id };
+}
+
+async function loadProviderModels(provider, { forceRefresh = false } = {}) {
+  const config = MODEL_PROVIDER_CONFIG[provider];
+  if (!config) throw httpError(400, "Selecciona un proveedor de modelos válido.");
+  const apiKey = process.env[config.keyEnv];
+  if (!apiKey) return [];
+  const cached = modelCatalogCache.get(provider);
+  if (!forceRefresh && cached && cached.apiKey === apiKey && cached.expiresAt > Date.now()) return cached.models;
+
+  let models = [];
+  if (provider === "openai") {
+    const payload = await fetchProviderJson("https://api.openai.com/v1/models", {
+      Authorization: "Bearer " + apiKey, Accept: "application/json"
+    });
+    models = (Array.isArray(payload.data) ? payload.data : [])
+      .filter((item) => typeof item?.id === "string" && /^(gpt-|chatgpt-|o[134](?:-|$))/i.test(item.id))
+      .map((item) => normalizeModel(item.id, item.id)).filter(Boolean);
+  } else if (provider === "gemini") {
+    const payload = await fetchProviderJson("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", {
+      "x-goog-api-key": apiKey, Accept: "application/json"
+    });
+    models = (Array.isArray(payload.models) ? payload.models : [])
+      .filter((item) => Array.isArray(item?.supportedGenerationMethods) && item.supportedGenerationMethods.includes("generateContent"))
+      .map((item) => {
+        const id = typeof item.name === "string" ? item.name.replace(/^models\//, "") : "";
+        return normalizeModel(id, item.displayName || id);
+      }).filter(Boolean);
+  } else if (provider === "openrouter") {
+    const payload = await fetchProviderJson("https://openrouter.ai/api/v1/models?output_modalities=text&limit=200", {
+      Authorization: "Bearer " + apiKey, Accept: "application/json"
+    });
+    models = (Array.isArray(payload.data) ? payload.data : [])
+      .filter((item) => !Array.isArray(item?.architecture?.output_modalities) || item.architecture.output_modalities.includes("text"))
+      .map((item) => normalizeModel(item.id, item.name || item.id)).filter(Boolean);
+  }
+  models = models.slice(0, 500);
+  modelCatalogCache.set(provider, { apiKey, models, expiresAt: Date.now() + MODEL_CATALOG_TTL_MS });
+  return models;
+}
+
+async function listModelProviders() {
+  return Promise.all(Object.entries(MODEL_PROVIDER_CONFIG).map(async ([id, config]) => {
+    if (!process.env[config.keyEnv]) {
+      return { id, label: config.label, enabled: false, models: [], message: "Falta configurar " + config.keyEnv + " en Render." };
+    }
+    try {
+      return { id, label: config.label, enabled: true, models: await loadProviderModels(id, { forceRefresh: true }) };
+    } catch {
+      return { id, label: config.label, enabled: true, models: [], message: "No se pudo cargar el catálogo. Revisa la clave y los límites del proveedor." };
+    }
+  }));
+}
+
+function extractChatText(payload) {
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) return content.map((part) => typeof part?.text === "string" ? part.text : "").join("").trim();
+  return "";
+}
+
+async function generateSelectedModel(input) {
+  const provider = typeof input.provider === "string" ? input.provider : "";
+  const model = typeof input.model === "string" ? input.model : "";
+  const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
+  if (!Object.hasOwn(MODEL_PROVIDER_CONFIG, provider)) throw httpError(400, "Selecciona un proveedor válido.");
+  if (!prompt || prompt.length > 16_000) throw httpError(400, "Escribe una instrucción de hasta 16.000 caracteres.");
+  const models = await loadProviderModels(provider);
+  if (!models.some((entry) => entry.id === model)) {
+    throw httpError(400, "El modelo no está disponible en el catálogo actual de ese proveedor. Actualiza la lista e inténtalo de nuevo.");
+  }
+
+  let payload;
+  if (provider === "openai") {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], max_completion_tokens: 1600 }),
+      signal: AbortSignal.timeout(45_000)
+    }).catch(() => { throw httpError(502, "No se pudo conectar con OpenAI."); });
+    if (!response.ok) throw httpError(response.status === 429 ? 429 : 502, "OpenAI no pudo completar la solicitud. Comprueba la clave, el modelo y los límites de tu cuenta.");
+    payload = await response.json().catch(() => ({}));
+  } else if (provider === "gemini") {
+    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 1600 } }),
+      signal: AbortSignal.timeout(45_000)
+    }).catch(() => { throw httpError(502, "No se pudo conectar con Gemini."); });
+    if (!response.ok) throw httpError(response.status === 429 ? 429 : 502, "Gemini no pudo completar la solicitud. Comprueba la clave, el modelo y los límites de tu cuenta.");
+    const data = await response.json().catch(() => ({}));
+    const answer = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
+    if (!answer) throw httpError(502, "Gemini devolvió una respuesta vacía.");
+    return { provider, model, answer: answer.slice(0, 30_000) };
+  } else {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.OPENROUTER_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], max_tokens: 1600 }),
+      signal: AbortSignal.timeout(45_000)
+    }).catch(() => { throw httpError(502, "No se pudo conectar con OpenRouter."); });
+    if (!response.ok) throw httpError(response.status === 429 ? 429 : 502, "OpenRouter no pudo completar la solicitud. Comprueba la clave, el modelo y el saldo de tu cuenta.");
+    payload = await response.json().catch(() => ({}));
+  }
+  const answer = extractChatText(payload);
+  if (!answer) throw httpError(502, "El proveedor devolvió una respuesta vacía o no compatible.");
+  return { provider, model, answer: answer.slice(0, 30_000) };
+}
+
 const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
 
@@ -547,6 +687,16 @@ export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env
       if (req.method === "GET" && pathname === "/api/connectors") {
         const connectors = Object.values(parseConnectors()).map(({ id, label, allowedPaths, allowedMethods }) => ({ id, label, allowedPaths, allowedMethods }));
         sendJson(res, 200, { connectors });
+        return;
+      }
+
+      if (req.method === "GET" && pathname === "/api/models") {
+        sendJson(res, 200, { providers: await listModelProviders() });
+        return;
+      }
+      if (req.method === "POST" && pathname === "/api/chat") {
+        const input = await readJson(req);
+        sendJson(res, 200, await generateSelectedModel(input));
         return;
       }
 
