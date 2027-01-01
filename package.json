@@ -8,7 +8,7 @@
     "render": "npx --yes hyperframes@0.8.27 render",
     "publish": "npx --yes hyperframes@0.8.27 publish",
     "verify": "node src/pipeline.js",
-    "test": "node --test"
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
