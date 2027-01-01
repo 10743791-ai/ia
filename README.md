@@ -453,3 +453,22 @@ npm run labs:classify
 npm run labs:cluster
 npm run labs:test
 ~~~
+
+
+## Nuevos laboratorios: memoria, seguridad y visión 3D
+
+- **Memoria local para IA:** guarda recuerdos explícitos en JSONL, busca, elimina y exporta. No transmite datos y no cifra el archivo. [Guía](docs/local-ai-memory-guide.md).
+- **Triaje defensivo de antivirus:** revisa eventos JSON offline para identificar indicadores de manipulación de procesos protegidos. No ejecuta inyección ni modifica el sistema. [Guía](docs/antivirus-defense-triage.md).
+- **LiDAR 3D:** agrupa puntos XYZ en voxels y calcula centroides; es una práctica educativa, no un detector IA-SSD. [Guía](docs/lidar-point-cloud-lab.md).
+
+Comandos:
+
+```bash
+npm run labs:memory -- add "Texto que deseo recordar"
+npm run labs:memory -- search "recordar"
+npm run labs:antivirus -- eventos.json
+npm run labs:lidar -- nube.csv --voxel-size 0.5
+npm run labs:test
+```
+
+Referencias: [iai-personal-memory-engine (MIT)](https://github.com/CodeAbra/iai-personal-memory-engine), [IA-SSD (Apache-2.0)](https://github.com/yifanzhang713/IA-SSD) e [IAmAntimalware](https://github.com/TwoSevenOneT/IAmAntimalware). Las herramientas de este repositorio son laboratorios independientes; no se incorporó código de IAmAntimalware, cuyo repositorio no declara licencia.
