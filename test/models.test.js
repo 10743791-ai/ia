@@ -109,6 +109,64 @@ test("chat validates model IDs, calls OpenAI on the server and returns only resp
   assert.equal(invalid.status, 400);
 });
 
+test("Gemini selection sends its API key in a header and uses the base model ID", async (t) => {
+  const origin = await withModelServer(t, {
+    keys: { GEMINI_API_KEY: "gemini-secret-chat" },
+    upstream: async (url, options) => {
+      if (url === "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000") {
+        return new Response(JSON.stringify({ models: [
+          { name: "models/gemini-2.5-flash-001", baseModelId: "gemini-2.5-flash", displayName: "Gemini Flash", supportedGenerationMethods: ["generateContent"] }
+        ] }), { status: 200 });
+      }
+      if (url === "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent") {
+        assert.equal(options.headers["x-goog-api-key"], "gemini-secret-chat");
+        const body = JSON.parse(options.body);
+        assert.equal(body.contents[0].parts[0].text, "Hola Gemini");
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Respuesta Gemini." }] } }] }), { status: 200 });
+      }
+      throw new Error("Unexpected upstream URL: " + url);
+    }
+  });
+  const response = await fetch(origin + "/api/chat", {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ provider: "gemini", model: "gemini-2.5-flash", prompt: "Hola Gemini" })
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.answer, "Respuesta Gemini.");
+  assert.equal(payload.model, "gemini-2.5-flash");
+  assert.equal(JSON.stringify(payload).includes("gemini-secret-chat"), false);
+});
+
+test("OpenRouter selection uses the fixed official endpoint and the server-side key", async (t) => {
+  const origin = await withModelServer(t, {
+    keys: { OPENROUTER_API_KEY: "openrouter-secret-chat" },
+    upstream: async (url, options) => {
+      if (url === "https://openrouter.ai/api/v1/models?output_modalities=text&limit=200") {
+        return new Response(JSON.stringify({ data: [
+          { id: "anthropic/claude-example", name: "Claude Example", architecture: { output_modalities: ["text"] } }
+        ] }), { status: 200 });
+      }
+      if (url === "https://openrouter.ai/api/v1/chat/completions") {
+        assert.equal(options.headers.Authorization, "Bearer openrouter-secret-chat");
+        const body = JSON.parse(options.body);
+        assert.equal(body.model, "anthropic/claude-example");
+        return new Response(JSON.stringify({ choices: [{ message: { content: "Respuesta OpenRouter." } }] }), { status: 200 });
+      }
+      throw new Error("Unexpected upstream URL: " + url);
+    }
+  });
+  const response = await fetch(origin + "/api/chat", {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ provider: "openrouter", model: "anthropic/claude-example", prompt: "Hola OpenRouter" })
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.answer, "Respuesta OpenRouter.");
+  assert.equal(payload.provider, "openrouter");
+  assert.equal(JSON.stringify(payload).includes("openrouter-secret-chat"), false);
+});
+
 test("model catalog requires panel access token on a remote service", async (t) => {
   const origin = await withModelServer(t, { keys: {}, upstream: async () => { throw new Error("Unexpected provider request."); } });
   const response = await fetch(origin + "/api/models");
