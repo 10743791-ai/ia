@@ -500,4 +500,4 @@ El panel web incluye un lanzador central para acceder a los proyectos relacionad
 - **ElevenLabs:** acceso al espacio de trabajo de voz y audio. La cuenta, las claves y los créditos se gestionan en ElevenLabs.
 - **Infinall AI Vídeo:** el pipeline de vídeo sigue siendo un flujo independiente y utiliza sus propias dependencias y credenciales.
 
-El panel es un punto de entrada unificado, no un proxy que recopila claves de terceros ni un ejecutor remoto de herramientas locales. Los módulos mantienen sus límites de seguridad y se abren en sus entornos correspondientes. No pegues claves API en GitHub ni en el panel público.
+El panel ofrece integraciones directas y limitadas con Gemini (generación de texto) y ElevenLabs (texto a voz) mediante rutas del servidor. Sus claves se guardan únicamente como variables privadas del entorno (`GEMINI_API_KEY` y `ELEVENLABS_API_KEY`), nunca en el navegador. BloxBot y Daniel mantienen sus límites de seguridad y se abren en sus propios entornos: no se ejecutan remotamente desde el panel. Configura las claves en Render → Environment y consulta `docs/web-and-api-connectors.md`.
