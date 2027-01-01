@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="Infinall AI Web: lector de sitios, análisis de páginas y conectores API configurables.">
+  <title>Infinall AI Web</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Infinall AI, inicio">
+      <span class="brand-mark" aria-hidden="true">IA</span>
+      <span><strong>Infinall AI</strong><small>Centro web</small></span>
+    </a>
+    <div class="topbar-right">
+      <span class="server-status"><i id="status-dot"></i><span id="server-status">Conectando…</span></span>
+      <a class="quiet-link" href="https://github.com/10743791-ai/ia" target="_blank" rel="noreferrer">Repositorio ↗</a>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero">
+      <div class="eyebrow">ASISTENTE WEB · LECTOR · API</div>
+      <h1>Conecta tu IA con<br><span>el mundo web.</span></h1>
+      <p>Lee contenido público, obtén un resumen en español y conecta servicios externos desde un solo panel.</p>
+      <div class="hero-tags"><span>Lectura segura</span><span>Conectores configurables</span><span>Claves protegidas en el servidor</span></div>
+    </section>
+
+    <section class="access-panel" aria-label="Acceso al servidor">
+      <div>
+        <strong>Acceso del servidor</strong>
+        <p>Solo se necesita cuando el administrador habilita el acceso remoto.</p>
+      </div>
+      <label class="token-field">
+        <span>Token de acceso</span>
+        <input id="access-token" type="password" autocomplete="off" placeholder="Opcional en localhost" aria-label="Token de acceso del servidor">
+      </label>
+    </section>
+
+    <div class="section-heading">
+      <div><div class="eyebrow">01 / LECTOR</div><h2>Leer un sitio web</h2></div>
+      <span class="section-note">El contenido se extrae como texto; no se ejecuta el código del sitio.</span>
+    </div>
+
+    <section class="reader-layout">
+      <form class="panel reader-form" id="read-form">
+        <div class="panel-icon" aria-hidden="true">↗</div>
+        <h3>Dirección de la página</h3>
+        <p class="muted">Introduce una URL pública que permita lectura automática.</p>
+        <label for="site-url">URL del sitio</label>
+        <div class="url-input">
+          <span aria-hidden="true">https://</span>
+          <input id="site-url" name="url" type="url" inputmode="url" placeholder="ejemplo.com/articulo" required>
+        </div>
+        <button class="button primary" type="submit" id="read-button"><span>Leer página</span><span aria-hidden="true">→</span></button>
+        <p class="microcopy">Se permiten HTTP/HTTPS en puertos estándar. Se bloquean destinos locales y privados.</p>
+        <div class="inline-status" id="read-status" role="status" aria-live="polite"></div>
+      </form>
+
+      <section class="panel result-panel" aria-labelledby="result-title">
+        <div class="result-header">
+          <div><div class="eyebrow">CONTENIDO EXTRAÍDO</div><h3 id="result-title">Tu lectura aparecerá aquí</h3></div>
+          <span class="result-badge" id="result-badge">En espera</span>
+        </div>
+        <div class="result-empty" id="result-empty">
+          <div class="empty-symbol" aria-hidden="true">⌕</div>
+          <p>Pega una dirección web para obtener el título, el texto y sus datos principales.</p>
+        </div>
+        <div id="reader-output" hidden>
+          <a class="source-link" id="source-link" href="#" target="_blank" rel="noreferrer"></a>
+          <div class="stats" id="page-stats"></div>
+          <div class="keywords" id="keywords"></div>
+          <div class="article-text" id="article-text"></div>
+          <div class="result-actions">
+            <button class="button secondary" id="summarize-button" type="button">Resumir con IA</button>
+            <span class="microcopy" id="ai-note"></span>
+          </div>
+          <section class="summary-box" id="summary-box" hidden>
+            <div class="eyebrow">RESUMEN CON IA</div>
+            <div id="summary-text"></div>
+          </section>
+        </div>
+      </section>
+    </section>
+
+    <div class="section-heading api-heading">
+      <div><div class="eyebrow">02 / INTEGRACIONES</div><h2>Conectar APIs externas</h2></div>
+      <span class="section-note">Las URLs y claves se definen en la configuración privada del servidor.</span>
+    </div>
+
+    <section class="api-layout">
+      <form class="panel connector-form" id="connector-form">
+        <div class="panel-icon purple" aria-hidden="true">⌘</div>
+        <h3>Enviar una solicitud</h3>
+        <p class="muted">Selecciona un conector autorizado por el administrador.</p>
+        <label for="connector-select">Conector disponible</label>
+        <select id="connector-select" required>
+          <option value="">Cargando conectores…</option>
+        </select>
+        <div class="field-row">
+          <div>
+            <label for="api-method">Método</label>
+            <select id="api-method"><option>GET</option></select>
+          </div>
+          <div class="grow">
+            <label for="api-path">Ruta permitida</label>
+            <input id="api-path" type="text" placeholder="/v1/models" required>
+          </div>
+        </div>
+        <label for="api-body">Cuerpo JSON (para POST, PUT o PATCH)</label>
+        <textarea id="api-body" rows="5" spellcheck="false" placeholder='{"mensaje":"Hola desde Infinall AI"}'></textarea>
+        <button class="button primary" type="submit" id="api-button"><span>Enviar solicitud</span><span aria-hidden="true">→</span></button>
+        <p class="microcopy">El navegador nunca recibe el secreto configurado en el servidor.</p>
+        <div class="inline-status" id="api-status" role="status" aria-live="polite"></div>
+      </form>
+
+      <section class="panel api-result" aria-labelledby="api-result-title">
+        <div class="result-header">
+          <div><div class="eyebrow">RESPUESTA DEL SERVICIO</div><h3 id="api-result-title">Esperando una solicitud</h3></div>
+          <span class="result-badge" id="api-badge">Sin datos</span>
+        </div>
+        <div class="result-empty" id="api-empty">
+          <div class="empty-symbol code-symbol" aria-hidden="true">{ }</div>
+          <p>La respuesta JSON o texto del servicio aparecerá aquí.</p>
+        </div>
+        <pre class="code-output" id="api-output" hidden></pre>
+        <div class="setup-hint" id="connector-help">
+          <strong>¿No aparecen conectores?</strong>
+          <p>Configura <code>CONNECTORS_JSON</code> y las variables secretas correspondientes en el entorno del servidor. Consulta la guía de instalación.</p>
+          <a href="https://github.com/10743791-ai/ia/blob/main/docs/web-and-api-connectors.md" target="_blank" rel="noreferrer">Abrir guía de configuración ↗</a>
+        </div>
+      </section>
+    </section>
+
+    <footer class="footer">
+      <span>Infinall AI · Herramientas web</span>
+      <span>Las páginas externas se tratan como datos no confiables.</span>
+    </footer>
+  </main>
+</body>
+</html>
