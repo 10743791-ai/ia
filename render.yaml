@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: infinall-ai-web
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run web
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: WEB_ACCESS_TOKEN
+        generateValue: true
+      - key: OPENAI_MODEL
+        value: "gpt-4.1-mini"
