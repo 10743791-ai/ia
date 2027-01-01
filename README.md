@@ -68,7 +68,7 @@ HyperFrames is executed through `npx`, so a global HyperFrames installation is n
 Clone the repository:
 
 ```bash
-git clone git@github.com:architha35/infinall_ai.git
+git clone https://github.com/10743791-ai/ia.git
 ```
 
 Enter the project directory:
@@ -97,9 +97,12 @@ Add the API key:
 
 ```env
 OPENAI_API_KEY=your_api_key_here
+
+# Optional: set only when intentionally using a trusted OpenAI-compatible provider.
+# OPENAI_BASE_URL=https://your-provider.example/v1
 ```
 
-The API key is loaded through the environment and is not hard-coded into the source code.
+The API key is loaded through the environment and is not hard-coded into the source code. The official OpenAI endpoint is used by default. Set OPENAI_BASE_URL only when you intentionally use a trusted OpenAI-compatible provider; your key will be sent to that provider.
 
 **Do not commit `.env` to Git.**
 
@@ -330,6 +333,7 @@ renders/final.mp4
 ```text
 infinall_ai/
 ├── src/
+│   ├── plan-validation.js
 │   ├── pipeline.js
 │   ├── planner.js
 │   ├── assets.js
@@ -362,4 +366,4 @@ infinall_ai/
 └── .gitignore
 ```
 
-> Note: the project-structure tree above is a best-effort reconstruction — the source screenshot cut off before showing the full file list, so double-check this section against your actual repo before publishing.
+
