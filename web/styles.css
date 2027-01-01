@@ -228,3 +228,15 @@ textarea { resize: vertical; line-height: 1.5; font-family: ui-monospace, SFMono
 .render-permissions li + li { margin-top: 8px; }
 .render-permissions .module-link { margin-top: 16px; }
 @media (max-width: 760px) { .render-admin-grid { grid-template-columns: 1fr; } }
+
+
+/* Multi-provider model selector */
+.model-chat-panel { min-width: 0; }
+.model-select-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; }
+.model-select-grid > div { min-width: 0; }
+.model-select-grid select { width: 100%; }
+.model-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 12px 0 16px; }
+.model-toolbar .microcopy { flex: 1; min-width: 180px; }
+#models-refresh { padding: 9px 12px; }
+#model-config-note { margin-top: 10px; }
+@media (max-width: 520px) { .model-select-grid { grid-template-columns: 1fr; } }
