@@ -463,7 +463,7 @@ async function loadProviderModels(provider, { forceRefresh = false } = {}) {
       Authorization: "Bearer " + apiKey, Accept: "application/json"
     });
     models = (Array.isArray(payload.data) ? payload.data : [])
-      .filter((item) => typeof item?.id === "string" && /^(gpt-|chatgpt-|o[134](?:-|$))/i.test(item.id))
+      .filter((item) => typeof item?.id === "string" && /^(?:gpt-(?:4|5|6)|chatgpt-|o[134](?:-|$))/i.test(item.id) && !/(?:image|audio|realtime|transcribe|tts|deep-research)/i.test(item.id))
       .map((item) => normalizeModel(item.id, item.id)).filter(Boolean);
   } else if (provider === "gemini") {
     const payload = await fetchProviderJson("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", {
@@ -472,7 +472,9 @@ async function loadProviderModels(provider, { forceRefresh = false } = {}) {
     models = (Array.isArray(payload.models) ? payload.models : [])
       .filter((item) => Array.isArray(item?.supportedGenerationMethods) && item.supportedGenerationMethods.includes("generateContent"))
       .map((item) => {
-        const id = typeof item.name === "string" ? item.name.replace(/^models\//, "") : "";
+        const id = typeof item.baseModelId === "string" && item.baseModelId
+          ? item.baseModelId
+          : typeof item.name === "string" ? item.name.replace(/^models\//, "") : "";
         return normalizeModel(id, item.displayName || id);
       }).filter(Boolean);
   } else if (provider === "openrouter") {
