@@ -8,6 +8,7 @@
   <title>Infinall AI Web</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script src="/render-admin.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -52,6 +53,61 @@
         <article class="module-card"><div class="module-icon">🎙️</div><div class="module-kicker">VOZ Y AUDIO</div><h3>ElevenLabs</h3><p>Accede a las herramientas de voz y generación de audio de ElevenLabs.</p><a class="module-link" href="https://elevenlabs.io/app" target="_blank" rel="noopener noreferrer">Abrir ElevenLabs ↗</a><span class="module-note">La cuenta y los créditos se administran directamente en ElevenLabs.</span></article>
         <article class="module-card"><div class="module-icon">🎬</div><div class="module-kicker">CREACIÓN MULTIMEDIA</div><h3>Infinall AI · Vídeo</h3><p>Conserva el flujo de planificación, generación de recursos, validación y renderizado de vídeos.</p><a class="module-link" href="https://github.com/10743791-ai/ia" target="_blank" rel="noopener noreferrer">Ver proyecto ↗</a><span class="module-note">El renderizado sigue siendo un flujo independiente del panel web.</span></article>
       </div>
+    </section>
+
+    <div class="section-heading render-heading">
+      <div><div class="eyebrow">04 / INFRAESTRUCTURA</div><h2>Administrar Render</h2></div>
+      <span class="section-note">Consulta servicios y gestiona variables sin exponer sus valores secretos.</span>
+    </div>
+    <section class="render-admin-grid" id="render-admin">
+      <section class="panel render-panel">
+        <div class="panel-icon purple" aria-hidden="true">☁</div>
+        <h3>Servicios de Render</h3>
+        <p class="muted">La API key permanece en el servidor. Selecciona un servicio para gestionar variables configuradas directamente en él.</p>
+        <div id="render-setup-hint" class="setup-hint">
+          <strong>Falta conectar Render</strong>
+          <p>Añade <code>RENDER_API_KEY</code> como variable privada de este servicio en Render y vuelve a desplegar.</p>
+          <a href="https://dashboard.render.com/u/settings/api-keys" target="_blank" rel="noreferrer">Crear API key con permisos mínimos ↗</a>
+        </div>
+        <div id="render-admin-controls" hidden>
+          <div class="render-toolbar">
+            <label for="render-service-select">Servicio</label>
+            <select id="render-service-select" required><option value="">Cargando servicios…</option></select>
+            <div class="render-toolbar-actions">
+              <button class="button secondary" id="render-refresh" type="button">Actualizar lista</button>
+              <button class="button secondary" id="render-load-more" type="button" hidden>Cargar más</button>
+            </div>
+          </div>
+          <div class="render-service-summary" id="render-service-summary">Selecciona un servicio.</div>
+          <form id="render-env-form" class="render-form">
+            <div class="eyebrow">AÑADIR O ACTUALIZAR</div>
+            <label for="render-env-key">Nombre de variable</label>
+            <input id="render-env-key" type="text" maxlength="128" pattern="[A-Za-z_][A-Za-z0-9_]*" autocomplete="off" required placeholder="GEMINI_API_KEY">
+            <label for="render-env-value">Valor nuevo</label>
+            <input id="render-env-value" type="password" maxlength="10000" autocomplete="new-password" required placeholder="El valor se envía directamente al servidor">
+            <button class="button primary" id="render-save" type="submit">Guardar variable →</button>
+          </form>
+          <form id="render-delete-form" class="render-form render-delete-form">
+            <div class="eyebrow">ELIMINAR VARIABLE</div>
+            <label for="render-delete-key">Nombre exacto de la variable</label>
+            <input id="render-delete-key" type="text" maxlength="128" pattern="[A-Za-z_][A-Za-z0-9_]*" autocomplete="off" required placeholder="VARIABLE_ANTIGUA">
+            <button class="button danger" id="render-delete" type="submit">Eliminar variable</button>
+          </form>
+        </div>
+        <div class="inline-status" id="render-status" role="status" aria-live="polite"></div>
+      </section>
+      <aside class="panel render-permissions">
+        <div class="eyebrow">PERMISOS ACTIVOS</div>
+        <h3>Acceso limitado</h3>
+        <ul>
+          <li>Ver la lista y datos básicos de los servicios del espacio de trabajo.</li>
+          <li>Añadir, actualizar y eliminar variables de entorno directas de un servicio.</li>
+          <li>No muestra ni recupera valores secretos existentes.</li>
+          <li>No crea, modifica ni elimina servicios, y no inicia despliegues.</li>
+        </ul>
+        <p class="microcopy">Las variables heredadas de grupos de entorno se administran desde Render y no aparecen en esta herramienta.</p>
+        <a class="module-link" href="https://dashboard.render.com/" target="_blank" rel="noreferrer">Abrir panel de Render ↗</a>
+      </aside>
     </section>
 
     <div class="section-heading">
