@@ -472,3 +472,20 @@ npm run labs:test
 ```
 
 Referencias: [iai-personal-memory-engine (MIT)](https://github.com/CodeAbra/iai-personal-memory-engine), [IA-SSD (Apache-2.0)](https://github.com/yifanzhang713/IA-SSD) e [IAmAntimalware](https://github.com/TwoSevenOneT/IAmAntimalware). Las herramientas de este repositorio son laboratorios independientes; no se incorporó código de IAmAntimalware, cuyo repositorio no declara licencia.
+
+
+## Panel web: lector de sitios y conectores API
+
+El proyecto incluye un panel web independiente para leer páginas públicas, ver métricas y temas frecuentes, solicitar resúmenes con OpenAI y conectar APIs HTTPS configuradas por el administrador. La interfaz está en [web/](web/) y no reemplaza la composición de video `index.html`.
+
+Para iniciarlo:
+
+```bash
+cp .env.example .env
+# configura las variables que necesites dentro de .env
+npm run web
+```
+
+Abre http://127.0.0.1:3000. El lector funciona sin clave de OpenAI; el resumen con IA requiere `OPENAI_API_KEY`. Los conectores externos se declaran mediante `CONNECTORS_JSON`, con rutas y métodos permitidos de forma explícita. Las claves permanecen en el servidor.
+
+Consulta la [guía de lector web y conectores API](docs/web-and-api-connectors.md). Pruebas: `npm run web:check` y `npm test`. Por defecto el servidor solo escucha en localhost.
