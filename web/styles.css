@@ -186,3 +186,17 @@ textarea { resize: vertical; line-height: 1.5; font-family: ui-monospace, SFMono
   .stat-item strong { font-size: 15px; }
   .footer { flex-direction: column; }
 }
+
+/* Unified module launcher */
+.module-hub { margin: 48px 0 54px; }
+.module-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
+.module-card { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(155deg, rgba(20,31,54,.92), rgba(12,19,34,.9)); }
+.module-icon { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.04); font-size: 20px; }
+.module-kicker { margin-top: 17px; color: #9eb5d8; font-size: 9px; font-weight: 800; letter-spacing: .11em; }
+.module-card h3 { margin: 8px 0; font-size: 18px; }
+.module-card p { min-height: 78px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+.module-link { display: inline-flex; margin: 8px 0 12px; color: #9bcaff; font-size: 11px; font-weight: 750; text-decoration: none; }
+.module-link:hover { color: #fff; }
+.module-note { display: block; padding-top: 11px; border-top: 1px solid var(--line); color: #77869f; font-size: 10px; line-height: 1.6; }
+@media (max-width: 1000px) { .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .module-grid { grid-template-columns: 1fr; } .module-card p { min-height: 0; } }
