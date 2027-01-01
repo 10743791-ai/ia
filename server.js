@@ -11,6 +11,7 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import OpenAI from "openai";
 
+const DEFAULT_HOST = process.env.HOST || (process.env.RENDER || process.env.RENDER_SERVICE_ID ? "0.0.0.0" : "127.0.0.1");
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const WEB_DIR = resolve(ROOT, "web");
 const MAX_JSON_BYTES = 64 * 1024;
@@ -410,7 +411,7 @@ async function serveStatic(pathname, res) {
   res.end(data);
 }
 
-export function createWebServer({ host = process.env.HOST || "127.0.0.1", port = Number(process.env.PORT || 3000) } = {}) {
+export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env.PORT || 3000) } = {}) {
   const remoteAccess = !isLoopbackHost(host);
   if (remoteAccess && !process.env.WEB_ACCESS_TOKEN) throw new Error("Para escuchar fuera de localhost debes configurar WEB_ACCESS_TOKEN.");
 
@@ -462,7 +463,7 @@ export function createWebServer({ host = process.env.HOST || "127.0.0.1", port =
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const host = process.env.HOST || "127.0.0.1";
+  const host = DEFAULT_HOST;
   const port = Number(process.env.PORT || 3000);
   const server = createWebServer({ host, port });
   server.listen(port, host, () => {
