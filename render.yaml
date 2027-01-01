@@ -15,5 +15,3 @@ services:
         generateValue: true
       - key: OPENAI_MODEL
         value: "gpt-4.1-mini"
-      - key: IP_ALLOWLIST_CIDRS
-        value: "74.220.48.0/24,74.220.56.0/24"
