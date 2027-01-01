@@ -74,7 +74,7 @@ El perceptrón aprende una compuerta AND y Q-learning practica una ruta en una c
 ## 8. Auditoría defensiva IAM
 
 ~~~bash
-python labs/iam_policy_audit.py ruta/a/policy.json --json
+npm run labs:iam-audit -- ruta/a/policy.json --json
 ~~~
 
 Analiza un archivo JSON local, sin credenciales ni conexión a AWS. Consulta [docs/iam-defensive-audit.md](../docs/iam-defensive-audit.md).
