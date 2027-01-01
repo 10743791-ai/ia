@@ -361,6 +361,61 @@ async function runConnector(id, input, connector) {
 
 const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 
+
+
+async function generateWithGemini(input) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw httpError(503, "Configura GEMINI_API_KEY en las variables privadas de Render.");
+  if (typeof input.prompt !== "string" || !input.prompt.trim() || input.prompt.length > 12_000) {
+    throw httpError(400, "Escribe una instrucción de hasta 12.000 caracteres.");
+  }
+  const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
+  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: input.prompt }] }] }),
+      signal: AbortSignal.timeout(30_000)
+    });
+  } catch {
+    throw httpError(502, "No se pudo conectar con Gemini.");
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw httpError(response.status === 429 ? 429 : 502, "Gemini no pudo completar la solicitud. Revisa la clave, el modelo y los límites de tu cuenta.");
+  const answer = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
+  if (!answer) throw httpError(502, "Gemini devolvió una respuesta vacía.");
+  return answer.slice(0, 30_000);
+}
+
+async function synthesizeSpeech(input, res) {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (!apiKey) throw httpError(503, "Configura ELEVENLABS_API_KEY en las variables privadas de Render.");
+  if (typeof input.text !== "string" || !input.text.trim() || input.text.length > 5_000) {
+    throw httpError(400, "Escribe un texto de hasta 5.000 caracteres.");
+  }
+  const voiceId = typeof input.voiceId === "string" ? input.voiceId.trim() : "";
+  if (!/^[a-zA-Z0-9_-]{5,80}$/.test(voiceId)) throw httpError(400, "Escribe un ID de voz válido de ElevenLabs.");
+  const modelId = (process.env.ELEVENLABS_MODEL || "eleven_v4").replace(/[^a-zA-Z0-9._-]/g, "");
+  let response;
+  try {
+    response = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voiceId), {
+      method: "POST",
+      headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({ text: input.text, model_id: modelId, output_format: "mp3_44100_128" }),
+      signal: AbortSignal.timeout(45_000)
+    });
+  } catch {
+    throw httpError(502, "No se pudo conectar con ElevenLabs.");
+  }
+  if (!response.ok) throw httpError(response.status === 429 ? 429 : 502, "ElevenLabs no pudo generar el audio. Revisa la clave, el ID de voz y los límites de tu cuenta.");
+  const audio = Buffer.from(await response.arrayBuffer());
+  if (!audio.length || audio.length > 12 * 1024 * 1024) throw httpError(502, "El audio está vacío o supera el límite permitido.");
+  res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": audio.length, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  res.end(audio);
+}
+
 async function analyzeText(input) {
   if (!openai) throw httpError(503, "Configura OPENAI_API_KEY en el servidor para habilitar el resumen con IA.");
   if (typeof input.text !== "string" || !input.text.trim() || input.text.length > MAX_PAGE_TEXT) {
@@ -426,7 +481,7 @@ export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env
         return;
       }
       if (req.method === "GET" && pathname === "/api/health") {
-        sendJson(res, 200, { ok: true, aiEnabled: Boolean(openai), connectorCount: Object.keys(parseConnectors()).length });
+        sendJson(res, 200, { ok: true, aiEnabled: Boolean(openai), geminiEnabled: Boolean(process.env.GEMINI_API_KEY), elevenLabsEnabled: Boolean(process.env.ELEVENLABS_API_KEY), connectorCount: Object.keys(parseConnectors()).length });
         return;
       }
       authorize(req, remoteAccess);
@@ -434,6 +489,16 @@ export function createWebServer({ host = DEFAULT_HOST, port = Number(process.env
       if (req.method === "GET" && pathname === "/api/connectors") {
         const connectors = Object.values(parseConnectors()).map(({ id, label, allowedPaths, allowedMethods }) => ({ id, label, allowedPaths, allowedMethods }));
         sendJson(res, 200, { connectors });
+        return;
+      }
+      if (req.method === "POST" && pathname === "/api/gemini") {
+        const input = await readJson(req);
+        sendJson(res, 200, { answer: await generateWithGemini(input) });
+        return;
+      }
+      if (req.method === "POST" && pathname === "/api/elevenlabs/tts") {
+        const input = await readJson(req);
+        await synthesizeSpeech(input, res);
         return;
       }
       if (req.method === "POST" && pathname === "/api/read") {
