@@ -171,7 +171,11 @@ async function requestWithSafeRedirects(initialUrl, options = {}) {
     const location = response.headers.location;
     if (!location) throw httpError(502, "El sitio devolvió una redirección incompleta.");
     if (redirects === REDIRECT_LIMIT) throw httpError(502, "El sitio superó el límite de redirecciones.");
-    current = validateWebUrl(new URL(location, current).href, { httpsOnly: options.httpsOnly || false });
+    const next = validateWebUrl(new URL(location, current).href, { httpsOnly: options.httpsOnly || false });
+    if (options.sameOriginOnly && next.origin !== initialUrl.origin) {
+      throw httpError(502, "El servicio API intentó redirigir a otro dominio; se bloqueó para proteger la clave.");
+    }
+    current = next;
   }
   throw httpError(502, "No se pudo completar la solicitud.");
 }
@@ -335,7 +339,7 @@ async function runConnector(id, input, connector) {
     throw httpError(400, "GET y DELETE no aceptan un cuerpo JSON en esta interfaz.");
   }
 
-  const response = await requestWithSafeRedirects(target, { method, headers, body, maxBytes: MAX_API_BYTES, httpsOnly: true });
+  const response = await requestWithSafeRedirects(target, { method, headers, body, maxBytes: MAX_API_BYTES, httpsOnly: true, sameOriginOnly: true });
   const raw = response.body.toString("utf8");
   let data = raw;
   try {
