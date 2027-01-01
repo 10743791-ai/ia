@@ -29,6 +29,8 @@ jobs:
           node --check src/assets.js
           node --check src/generator.js
           node --check src/pipeline.js
+          node --check server.js
+          node --check web/app.js
       - name: Run JavaScript tests
         run: npm test
       - name: Run math and thermal lab tests
