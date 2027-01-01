@@ -39,7 +39,7 @@ class MinimaxTests(unittest.TestCase):
         self.assertEqual(best_move(board, "X"), 2)
 
     def test_blocks_opponent_win(self):
-        board = ["O", "O", " ", "X", " ", " ", "X", " ", " "]
+        board = ["O", "O", " ", " ", "X", " ", " ", "X", " "]
         self.assertEqual(best_move(board, "X"), 2)
 
     def test_finished_game_has_no_move(self):
