@@ -399,3 +399,14 @@ npm run labs:math
 npm run labs:thermal
 npm run labs:test
 ```
+
+
+---
+
+## Seguridad de identidad y acceso (IAM)
+
+Se añadió una guía en español sobre autenticación, autorización, MFA, Zero Trust, identidades de máquina y protección de secretos.
+
+Consulta [docs/iam-security-guide.md](docs/iam-security-guide.md). También incluye una lista de comprobación básica para revisar controles de acceso.
+
+Recurso comunitario de referencia: [Awesome IAM](https://github.com/kdeldycke/awesome-iam), publicado bajo CC0 1.0 Universal. La guía enlaza al catálogo original para mantener la lista completa y actualizada.
