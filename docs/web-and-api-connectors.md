@@ -85,3 +85,21 @@ npm test
 ~~~
 
 Las pruebas cubren el filtrado de direcciones, la extracción de texto, las rutas de conectores y el servidor local. Las pruebas no garantizan que todos los sitios externos permitan lectura ni que un proveedor API esté disponible.
+
+
+## Publicar el panel en Render
+
+El repositorio incluye `render.yaml` con una configuración de Render Blueprint para crear el servidor web. Sigue estos pasos:
+
+1. Crea una cuenta o inicia sesión en [Render](https://render.com).
+2. En Render, pulsa **New +** y elige **Blueprint**.
+3. Conecta GitHub y autoriza a Render para acceder al repositorio `10743791-ai/ia).
+4. Selecciona la rama `main). Render detectará el archivo `render.yaml`.
+5. Revisa el servicio `infinall-ai-web` y pulsa **Deploy Blueprint**.
+6. Cuando termine el despliegue, abre la URL `onrender.com` que Render muestra en el panel.
+
+La configuración crea un servicio Node.js gratuito, ejecuta `npm install` y `npm run web`, y usa `/api/health` para la comprobación de salud. El token `WEB_ACCESS_TOKEN` se genera automáticamente. Para usar el lector, copia ese valor desde Environment en Render y escríbelo en el campo **Token de acceso** del panel.
+
+Para habilitar el resumen de páginas, agrega `OPENAI_API_KEY` como variable secreta desde **Environment** en Render y reinicia/redeploya el servicio. No la incluyas en `render.yaml), GitHub ni en el navegador. Los conectores adicionales se pueden configurar allí con `CONNECTORS_JSON` y las claves correspondientes.
+
+En el plan gratuito, el servicio se suspende después de 15 minutos sin tráfico y puede tardar alrededor de un minuto en despertar con la siguiente visita. El almacenamiento local no es persistente en ese plan. Para mantenerlo siempre activo y conservar archivos locales, revisa los planes y opciones de almacenamiento de Render antes de usarlo en producción.
