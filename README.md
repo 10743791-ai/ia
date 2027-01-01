@@ -379,3 +379,23 @@ infinall_ai/
 ```
 
 
+
+
+---
+
+## Laboratorios de matemáticas y mapas térmicos
+
+El repositorio incluye dos herramientas educativas independientes en `labs/`:
+
+- **Matemáticas:** calculadora de expresiones con AST y funciones permitidas; no ejecuta código arbitrario.
+- **Mapas térmicos 2D:** simulación estacionaria por diferencias finitas/Jacobi con exportación a CSV y SVG.
+
+Consulta [labs/README.md](labs/README.md) para instalación, ejemplos y limitaciones físicas.
+
+Comandos (Python 3.10+):
+
+```bash
+npm run labs:math
+npm run labs:thermal
+npm run labs:test
+```
