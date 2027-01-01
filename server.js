@@ -262,7 +262,14 @@ function parseConnectors() {
 }
 
 export function isAllowedConnectorPath(pathname, prefixes) {
-  return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : prefix + "/"));
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return false;
+  }
+  if (decoded.includes("\\") || /(^|\/)\.{1,2}(\/|$)/.test(decoded)) return false;
+  return prefixes.some((prefix) => decoded === prefix || decoded.startsWith(prefix.endsWith("/") ? prefix : prefix + "/"));
 }
 
 function safeTokenEqual(expected, supplied) {
