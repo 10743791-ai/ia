@@ -21,7 +21,9 @@
     "labs:iam-audit": "python labs/iam_policy_audit.py",
     "labs:memory": "python labs/local_memory.py",
     "labs:antivirus": "python labs/antivirus_triage.py",
-    "labs:lidar": "python labs/lidar3d_lab.py"
+    "labs:lidar": "python labs/lidar3d_lab.py",
+    "web": "node server.js",
+    "web:check": "node --check server.js && node --check web/app.js"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
