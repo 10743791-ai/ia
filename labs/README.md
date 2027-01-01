@@ -78,3 +78,39 @@ npm run labs:iam-audit -- ruta/a/policy.json --json
 ~~~
 
 Analiza un archivo JSON local, sin credenciales ni conexión a AWS. Consulta [docs/iam-defensive-audit.md](../docs/iam-defensive-audit.md).
+
+
+## 9. Memoria local para IA
+
+Memoria JSONL local con alta explícita, búsqueda lexical, borrado por ID y exportación. No captura conversaciones, no usa red y no cifra datos. No guardes secretos.
+
+```bash
+npm run labs:memory -- add "Texto que deseo recordar"
+npm run labs:memory -- search "recordar"
+npm run labs:memory -- export backup.json
+npm run labs:memory -- delete ID
+```
+
+Consulta [guía de memoria local](../docs/local-ai-memory-guide.md).
+
+## 10. Triaje defensivo de antivirus
+
+Analiza eventos JSON exportados para encontrar indicadores de manipulación de procesos antivirus. Es offline y de solo lectura; no inyecta código ni modifica servicios.
+
+```bash
+npm run labs:antivirus -- eventos.json
+```
+
+Consulta [guía de triaje defensivo](../docs/antivirus-defense-triage.md).
+
+## 11. Nubes de puntos LiDAR 3D
+
+Agrupa puntos XYZ de un CSV en voxels y calcula centroides. Es una práctica educativa, no una implementación del detector IA-SSD.
+
+```bash
+npm run labs:lidar -- nube.csv --voxel-size 0.5
+```
+
+Consulta [guía LiDAR 3D](../docs/lidar-point-cloud-lab.md).
+
+Las pruebas nuevas se ejecutan con `npm run labs:test`.
