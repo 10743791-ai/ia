@@ -254,4 +254,5 @@ byId("connector-form").addEventListener("submit", async (event) => {
   }
 });
 
+byId("access-token").addEventListener("change", loadStatus);
 loadStatus();
