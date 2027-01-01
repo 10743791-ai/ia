@@ -32,6 +32,7 @@ test("connector path matching enforces a path boundary", () => {
   assert.equal(isAllowedConnectorPath("/v1/models", allowed), true);
   assert.equal(isAllowedConnectorPath("/v1/models/gpt", allowed), true);
   assert.equal(isAllowedConnectorPath("/v1/models-evil", allowed), false);
+  assert.equal(isAllowedConnectorPath("/v1/models%2F..%2Fadmin", allowed), false);
   assert.equal(isAllowedConnectorPath("/admin", allowed), false);
 });
 
