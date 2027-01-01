@@ -11,6 +11,8 @@
     "test": "node --test test/*.test.js",
     "labs:math": "python labs/math_lab.py",
     "labs:thermal": "python labs/thermal_map.py",
+    "labs:classify": "python labs/text_classifier.py",
+    "labs:cluster": "python labs/kmeans_lab.py",
     "labs:test": "python -m unittest discover -s labs -p \"test_*.py\" -v"
   },
   "dependencies": {
