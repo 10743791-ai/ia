@@ -8,6 +8,7 @@
   <title>Infinall AI Web</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script src="/models.js" defer></script>
   <script src="/render-admin.js" defer></script>
 </head>
 <body>
@@ -157,17 +158,23 @@
     </section>
 
     <div class="section-heading ai-tools-heading">
-      <div><div class="eyebrow">03 / IA GENERATIVA</div><h2>Gemini y voz con ElevenLabs</h2></div>
+      <div><div class="eyebrow">03 / IA GENERATIVA</div><h2>Modelos de IA y voz con ElevenLabs</h2></div>
       <span class="section-note">Las claves se usan únicamente desde el servidor.</span>
     </div>
     <section class="ai-tools-grid">
-      <form class="panel" id="gemini-form">
-        <div class="panel-icon purple" aria-hidden="true">✦</div><h3>Chat con Gemini</h3>
-        <p class="muted">Escribe una pregunta o instrucción y recibe una respuesta en español.</p>
-        <label for="gemini-prompt">Tu mensaje</label><textarea id="gemini-prompt" rows="6" maxlength="12000" required placeholder="¿Qué quieres que haga Gemini?"></textarea>
-        <button class="button primary" id="gemini-button" type="submit" disabled>Enviar a Gemini →</button>
-        <div class="inline-status" id="gemini-status" role="status" aria-live="polite"></div>
-        <section class="summary-box" id="gemini-result" hidden><div class="eyebrow">RESPUESTA DE GEMINI</div><div id="gemini-answer" class="ai-answer"></div></section>
+      <form class="panel model-chat-panel" id="model-chat-form">
+        <div class="panel-icon purple" aria-hidden="true">✦</div><h3>Chat con varios modelos</h3>
+        <p class="muted">Elige entre GPT, Gemini y cientos de modelos de distintas compañías a través de OpenRouter.</p>
+        <div class="model-select-grid">
+          <div><label for="model-provider">Proveedor</label><select id="model-provider" required disabled><option value="">Cargando proveedores…</option></select></div>
+          <div><label for="model-name">Modelo disponible</label><select id="model-name" required disabled><option value="">Selecciona un proveedor</option></select></div>
+        </div>
+        <div class="model-toolbar"><button class="button secondary" id="models-refresh" type="button">Actualizar modelos ↻</button><span class="microcopy" id="models-summary">Los modelos se consultan usando tus claves privadas.</span></div>
+        <label for="model-prompt">Tu mensaje</label><textarea id="model-prompt" rows="6" maxlength="16000" required placeholder="¿Qué quieres preguntar o crear?"></textarea>
+        <button class="button primary" id="model-send" type="submit" disabled>Enviar al modelo →</button>
+        <div class="inline-status" id="model-status" role="status" aria-live="polite"></div>
+        <p class="microcopy" id="model-config-note">Configura OPENAI_API_KEY, GEMINI_API_KEY o OPENROUTER_API_KEY en Render. Las claves no se envían al navegador.</p>
+        <section class="summary-box" id="model-result" hidden><div class="eyebrow" id="model-result-heading">RESPUESTA DEL MODELO</div><div id="model-answer" class="ai-answer"></div></section>
       </form>
       <form class="panel" id="eleven-form">
         <div class="panel-icon" aria-hidden="true">♫</div><h3>Texto a voz · ElevenLabs</h3>
