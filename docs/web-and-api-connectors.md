@@ -166,3 +166,26 @@ No pegues la clave en el panel web, en el chat ni en GitHub. Si sospechas que fu
 - Los cambios de variables pueden requerir un despliegue para que la aplicación los utilice. El panel no tiene permiso para iniciar despliegues; comprueba y aplícalos desde Render.
 
 La API usa rutas fijas de `api.render.com`, valida los IDs de servicio y nombres de variables, y conserva la autenticación del panel mediante `WEB_ACCESS_TOKEN`. Referencias oficiales: [permisos de API keys](https://render.com/docs/api-keys), [listar servicios](https://api-docs.render.com/reference/list-services), [actualizar una variable](https://api-docs.render.com/reference/update-env-var) y [eliminar una variable](https://api-docs.render.com/reference/delete-env-var).
+
+
+## Selector de modelos de IA
+
+La sección **Chat con varios modelos** consulta los catálogos activos y permite seleccionar un proveedor y un modelo. Las claves permanecen en el servidor; el navegador recibe únicamente identificadores y nombres de modelos.
+
+Configura las claves privadas que quieras habilitar en **Render → Environment**:
+
+~~~env
+OPENAI_API_KEY=
+GEMINI_API_KEY=
+OPENROUTER_API_KEY=
+~~~
+
+- **OpenAI / GPT:** consulta `GET https://api.openai.com/v1/models` y utiliza Chat Completions.
+- **Google / Gemini:** consulta `GET https://generativelanguage.googleapis.com/v1beta/models`, filtra modelos compatibles con `generateContent` y utiliza ese método para responder.
+- **OpenRouter:** ofrece un catálogo de modelos de distintas compañías a través de `GET https://openrouter.ai/api/v1/models` y solicitudes compatibles con Chat Completions. Necesita su propia clave `OPENROUTER_API_KEY`.
+
+La lista se actualiza bajo demanda y se almacena en caché brevemente en el servidor. El servidor vuelve a validar que el modelo seleccionado figure en el catálogo antes de enviar la solicitud. El chat acepta instrucciones de hasta 16.000 caracteres y devuelve una respuesta de texto. La disponibilidad, los modelos visibles, los límites y los costes dependen de la cuenta y de cada proveedor. OpenRouter puede tener costes o límites distintos de los de las claves directas.
+
+No se envían claves al navegador ni se aceptan direcciones de proveedor proporcionadas por el usuario. Las llamadas usan dominios fijos y secretos del servidor. Las respuestas de error no incluyen cuerpos sin filtrar de los proveedores.
+
+Referencias oficiales: [OpenAI — lista de modelos](https://developers.openai.com/api/reference/resources/models/methods/list), [Gemini — modelos](https://ai.google.dev/api/models) y [OpenRouter — catálogo](https://openrouter.ai/docs/api_reference/models), [OpenRouter — chat completions](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion).
