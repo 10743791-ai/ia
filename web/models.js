@@ -11,7 +11,11 @@ async function modelApi(path, options = {}) {
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { ...options, headers });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "La solicitud falló (HTTP " + response.status + ").");
+  if (!response.ok) {
+    const error = new Error(payload.error || "La solicitud falló (HTTP " + response.status + ").");
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
 
@@ -49,6 +53,16 @@ function updateModelOptions() {
 
 async function loadModelCatalog() {
   if (modelUiState.loading) return;
+  const token = modelById("access-token")?.value.trim() || "";
+  if (!token) {
+    modelById("model-provider").disabled = true;
+    modelById("model-name").disabled = true;
+    modelById("model-send").disabled = true;
+    modelById("models-summary").textContent = "El catálogo está protegido. Introduce el token WEB_ACCESS_TOKEN de Render.";
+    modelById("model-config-note").textContent = "Gemini puede estar configurado en el servidor; para consultar sus modelos necesitas el token de acceso del servidor, no la clave GEMINI_API_KEY.";
+    modelStatus("Pega el valor de WEB_ACCESS_TOKEN en «Acceso del servidor» y pulsa «Actualizar modelos».", "error");
+    return;
+  }
   modelUiState.loading = true;
   const refresh = modelById("models-refresh");
   refresh.disabled = true;
@@ -87,8 +101,8 @@ async function loadModelCatalog() {
     updateModelOptions();
     modelStatus("Catálogo actualizado. Selecciona un proveedor y un modelo.", "success");
   } catch (error) {
-    const message = error.message.includes("token") || error.message.includes("Token") || error.message.includes("válido")
-      ? "Escribe el Token de acceso del servidor para consultar los modelos."
+    const message = error.status === 401
+      ? "El WEB_ACCESS_TOKEN no coincide con el configurado en Render. Copia el mismo valor en ambos lugares."
       : error.message;
     modelStatus(message, "error");
     modelById("models-summary").textContent = "No se pudo cargar el catálogo.";
