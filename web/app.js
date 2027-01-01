@@ -103,6 +103,8 @@ async function loadStatus() {
   try {
     const health = await fetch("/api/health").then((response) => response.json());
     state.aiEnabled = Boolean(health.aiEnabled);
+    byId("gemini-button").disabled = !health.geminiEnabled;
+    byId("eleven-button").disabled = !health.elevenLabsEnabled;
     byId("server-status").textContent = "Servidor conectado";
     byId("status-dot").classList.add("online");
     byId("ai-note").textContent = state.aiEnabled ? "Resumen con IA disponible." : "Configura OPENAI_API_KEY para activar el resumen.";
@@ -249,6 +251,52 @@ byId("connector-form").addEventListener("submit", async (event) => {
     byId("api-badge").textContent = "Error";
     byId("api-result-title").textContent = "No se pudo completar la solicitud";
     setStatus("api-status", error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+byId("gemini-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = byId("gemini-button");
+  setBusy(button, true, "Consultando Gemini…");
+  setStatus("gemini-status", "Enviando solicitud segura…");
+  try {
+    const result = await apiFetch("/api/gemini", { method: "POST", body: JSON.stringify({ prompt: byId("gemini-prompt").value }) });
+    byId("gemini-answer").textContent = result.answer;
+    byId("gemini-result").hidden = false;
+    setStatus("gemini-status", "Respuesta recibida.", "success");
+  } catch (error) {
+    setStatus("gemini-status", error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+let elevenAudioUrl = "";
+byId("eleven-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = byId("eleven-button");
+  setBusy(button, true, "Generando audio…");
+  setStatus("eleven-status", "ElevenLabs está preparando la voz…");
+  try {
+    const response = await fetch("/api/elevenlabs/tts", {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ text: byId("eleven-text").value, voiceId: byId("eleven-voice").value.trim() })
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || "No se pudo generar el audio.");
+    }
+    const audioBlob = await response.blob();
+    if (elevenAudioUrl) URL.revokeObjectURL(elevenAudioUrl);
+    elevenAudioUrl = URL.createObjectURL(audioBlob);
+    byId("eleven-audio").src = elevenAudioUrl;
+    byId("eleven-audio").hidden = false;
+    setStatus("eleven-status", "Audio generado correctamente.", "success");
+  } catch (error) {
+    setStatus("eleven-status", error.message, "error");
   } finally {
     setBusy(button, false);
   }
