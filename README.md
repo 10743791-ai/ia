@@ -410,3 +410,9 @@ Se añadió una guía en español sobre autenticación, autorización, MFA, Zero
 Consulta [docs/iam-security-guide.md](docs/iam-security-guide.md). También incluye una lista de comprobación básica para revisar controles de acceso.
 
 Recurso comunitario de referencia: [Awesome IAM](https://github.com/kdeldycke/awesome-iam), publicado bajo CC0 1.0 Universal. La guía enlaza al catálogo original para mantener la lista completa y actualizada.
+
+## Arquitectura x86 / IA-32 e Intel 64
+
+Se añadió una guía en español para estudiar registros de control, CPUID, MSR, paginación, descriptores, APIC y virtualización Intel VMX.
+
+Consulta [docs/x86-architecture-guide.md](docs/x86-architecture-guide.md). La guía enlaza al proyecto original [ia32-doc](https://github.com/ia32-doc/ia32-doc) y a los manuales oficiales de Intel. Es documentación educativa: no instala ni ejecuta código de bajo nivel.
