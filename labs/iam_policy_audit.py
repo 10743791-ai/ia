@@ -7,18 +7,15 @@ import json
 from pathlib import Path
 
 
-HIGH_IMPACT_PREFIXES = (
+HIGH_IMPACT_EXACT = {
     "iam:passrole",
-    "iam:attach",
-    "iam:put",
     "iam:createaccesskey",
     "iam:createloginprofile",
     "iam:updateassumerolepolicy",
-    "iam:createservice",
-    "iam:delete",
     "iam:setdefaultpolicyversion",
     "iam:createpolicyversion",
-)
+}
+HIGH_IMPACT_PREFIXES = ("iam:attach", "iam:put", "iam:delete", "iam:createservice")
 
 
 def _as_list(value, field):
@@ -66,8 +63,8 @@ def analyze_policy(policy):
         wildcard_action = any(action == "*" or action.endswith(":*") for action in actions)
         wildcard_resource = any(resource.strip() == "*" for resource in resources)
         high_impact = any(
-            action == prefix or (prefix.endswith(":") and action.startswith(prefix))
-            for action in actions for prefix in HIGH_IMPACT_PREFIXES
+            action in HIGH_IMPACT_EXACT or any(action.startswith(prefix) for prefix in HIGH_IMPACT_PREFIXES)
+            for action in actions
         )
 
         if wildcard_action and wildcard_resource:
