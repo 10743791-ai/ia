@@ -8,7 +8,10 @@
     "render": "npx --yes hyperframes@0.8.27 render",
     "publish": "npx --yes hyperframes@0.8.27 publish",
     "verify": "node src/pipeline.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "labs:math": "python labs/math_lab.py",
+    "labs:thermal": "python labs/thermal_map.py",
+    "labs:test": "python -m unittest discover -s labs -p \"test_*.py\" -v"
   },
   "dependencies": {
     "dotenv": "^17.4.2",
