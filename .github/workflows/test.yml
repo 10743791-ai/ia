@@ -31,6 +31,7 @@ jobs:
           node --check src/pipeline.js
           node --check server.js
           node --check web/app.js
+          node --check web/render-admin.js
       - name: Run JavaScript tests
         run: npm test
       - name: Run math and thermal lab tests
