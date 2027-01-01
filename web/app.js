@@ -105,6 +105,8 @@ async function loadStatus() {
     state.aiEnabled = Boolean(health.aiEnabled);
     byId("gemini-button").disabled = !health.geminiEnabled;
     byId("eleven-button").disabled = !health.elevenLabsEnabled;
+    setStatus("gemini-status", health.geminiEnabled ? "Gemini está listo." : "Configura GEMINI_API_KEY en Render para activar Gemini.");
+    setStatus("eleven-status", health.elevenLabsEnabled ? "ElevenLabs está listo." : "Configura ELEVENLABS_API_KEY en Render para activar la voz.");
     byId("server-status").textContent = "Servidor conectado";
     byId("status-dot").classList.add("online");
     byId("ai-note").textContent = state.aiEnabled ? "Resumen con IA disponible." : "Configura OPENAI_API_KEY para activar el resumen.";
