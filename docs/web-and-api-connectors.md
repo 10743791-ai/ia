@@ -87,6 +87,30 @@ npm test
 Las pruebas cubren el filtrado de direcciones, la extracción de texto, las rutas de conectores y el servidor local. Las pruebas no garantizan que todos los sitios externos permitan lectura ni que un proveedor API esté disponible.
 
 
+## Integraciones directas con Gemini y ElevenLabs
+
+El panel incluye dos integraciones server-side protegidas por el mismo token de acceso del panel:
+
+- **Gemini:** envía instrucciones a la API de Gemini y muestra la respuesta en el panel.
+- **ElevenLabs:** convierte texto a MP3. Introduce el ID de una voz de tu biblioteca de ElevenLabs.
+
+Configura estas variables en el archivo `.env` local o en **Render → servicio → Environment**:
+
+~~~env
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+ELEVENLABS_API_KEY=
+ELEVENLABS_MODEL=eleven_v4
+~~~
+
+Crea las claves desde Google AI Studio y ElevenLabs. No las escribas en el panel, en el chat ni en GitHub. En Render, guarda cada clave como variable privada y vuelve a desplegar el servicio. El endpoint de salud indica si cada integración está configurada, sin revelar secretos.
+
+En el panel, pega una instrucción en **Chat con Gemini**. Para generar voz, pega un ID de voz válido de ElevenLabs y el texto que quieras narrar. Gemini limita cada instrucción a 12.000 caracteres; ElevenLabs limita cada texto a 5.000 caracteres en esta interfaz. La generación de voz consume los créditos o el uso disponible de tu cuenta ElevenLabs.
+
+Si el panel se expone públicamente, conserva `WEB_ACCESS_TOKEN` y compártelo solo con usuarios autorizados. Las rutas nuevas requieren autenticación y las claves de proveedor permanecen en el servidor.
+
+Fuentes oficiales: [Gemini API](https://ai.google.dev/gemini-api/docs/get-started), [ElevenLabs: crear voz](https://elevenlabs.io/docs/api-reference/text-to-speech/convert).
+
 ## Publicar el panel en Render
 
 El repositorio incluye `render.yaml` con una configuración de Render Blueprint para crear el servidor web. Sigue estos pasos:
